@@ -1,0 +1,5 @@
+bin/
+.takumi/outputs/
+.takumi/state/
+*.test
+*.out
