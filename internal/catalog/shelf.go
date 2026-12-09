@@ -2,7 +2,7 @@ package catalog
 
 import "iter"
 
-func OnShelf(books []Book) iter.Seq[Book] {
+func OnShelfSeq(books []Book) iter.Seq[Book] {
 	return func(yield func(Book) bool) {
 		for _, b := range books {
 			if b.Available <= 0 {

@@ -21,17 +21,17 @@ func bookTitles(books []Book) []string {
 	return out
 }
 
-func TestOnShelfCollect(t *testing.T) {
-	got := bookTitles(slices.Collect(OnShelf(sampleBooks())))
+func TestOnShelfSeqCollect(t *testing.T) {
+	got := bookTitles(slices.Collect(OnShelfSeq(sampleBooks())))
 	want := []string{"Dế Mèn phiêu lưu ký", "Tắt đèn"}
 	if !slices.Equal(got, want) {
-		t.Errorf("OnShelf titles = %v, want %v", got, want)
+		t.Errorf("OnShelfSeq titles = %v, want %v", got, want)
 	}
 }
 
-func TestOnShelfStopsOnBreak(t *testing.T) {
+func TestOnShelfSeqStopsOnBreak(t *testing.T) {
 	runs := 0
-	for range OnShelf(sampleBooks()) {
+	for range OnShelfSeq(sampleBooks()) {
 		runs++
 		break
 	}
@@ -40,9 +40,9 @@ func TestOnShelfStopsOnBreak(t *testing.T) {
 	}
 }
 
-func TestOnShelfEmpty(t *testing.T) {
-	if got := slices.Collect(OnShelf(nil)); len(got) != 0 {
-		t.Errorf("OnShelf(nil) = %v, want empty", got)
+func TestOnShelfSeqEmpty(t *testing.T) {
+	if got := slices.Collect(OnShelfSeq(nil)); len(got) != 0 {
+		t.Errorf("OnShelfSeq(nil) = %v, want empty", got)
 	}
 }
 

@@ -40,7 +40,7 @@ loop:
 				fmt.Fprintf(out, "%d. %s [%s] còn %d/%d\n", n, title, b.ISBN, b.Available, b.Copies)
 			}
 		case "shelf":
-			for b := range catalog.OnShelf(lib.snapshot()) {
+			for b := range catalog.OnShelfSeq(lib.snapshot()) {
 				fmt.Fprintf(out, "%s [%s] còn %d/%d\n", b.Title, b.ISBN, b.Available, b.Copies)
 			}
 		case "titles":
