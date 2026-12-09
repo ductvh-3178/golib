@@ -4,7 +4,9 @@ import (
 	"bufio"
 	"fmt"
 	"io"
+	"maps"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -55,6 +57,8 @@ loop:
 			}
 		case "fees":
 			printFeeTable(out)
+		case "report":
+			printGenreReport(out, lib.snapshot())
 		case "member":
 			if len(args) != 1 {
 				fmt.Fprintln(out, "cách dùng: member <id>")
@@ -117,6 +121,24 @@ func giveBack(out io.Writer, b *catalog.Book) {
 	}
 	catalog.Return(&b.Available, b.Copies)
 	fmt.Fprintf(out, "đã trả: %s, còn %d/%d\n", b.Title, b.Available, b.Copies)
+}
+
+func printGenreReport(out io.Writer, books []catalog.Book) {
+	c := catalog.NewCatalog()
+	for _, b := range books {
+		if err := c.Add(b); err != nil {
+			fmt.Fprintln(out, "lỗi báo cáo:", err)
+			return
+		}
+	}
+	if c.Len() == 0 {
+		fmt.Fprintln(out, "kho chưa có sách")
+		return
+	}
+	counts := c.CountByGenre()
+	for _, g := range slices.Sorted(maps.Keys(counts)) {
+		fmt.Fprintf(out, "%v: %d\n", g, counts[g])
+	}
 }
 
 func printFeeTable(out io.Writer) {

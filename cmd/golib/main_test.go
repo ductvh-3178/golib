@@ -24,19 +24,21 @@ func TestRunCommands(t *testing.T) {
 			"list",
 			"list\nquit\n",
 			"1. Dế Mèn phiêu lưu ký [9786041000001] còn 2/2\n" +
-				"2. Số Đỏ [9786041000002] còn 0/1\n" +
-				"3. Tắt đèn [9786041000003] còn 1/3\n" +
+				"2. Vũ trụ [9786041000002] còn 0/1\n" +
+				"3. Số Đỏ [9786041000003] còn 1/3\n" +
+				"4. Đại Việt sử ký [9786041000004] còn 1/1\n" +
+				"5. Go [9786041000005] còn 2/2\n" +
 				"tạm biệt\n",
 		},
 		{
 			"borrow until out of stock",
 			"borrow 9786041000003\nborrow 9786041000003\nquit\n",
-			"đã mượn: Tắt đèn, còn 0/3\nhết sách: Tắt đèn\ntạm biệt\n",
+			"đã mượn: Số Đỏ, còn 0/3\nhết sách: Số Đỏ\ntạm biệt\n",
 		},
 		{
 			"return never exceeds copies",
 			"return 9786041000002\nreturn 9786041000002\nquit\n",
-			"đã trả: Số Đỏ, còn 1/1\nkhông có bản nào đang mượn: Số Đỏ\ntạm biệt\n",
+			"đã trả: Vũ trụ, còn 1/1\nkhông có bản nào đang mượn: Vũ trụ\ntạm biệt\n",
 		},
 		{
 			"unknown isbn",
@@ -51,8 +53,10 @@ func TestRunCommands(t *testing.T) {
 		{
 			"shelf skips books with nothing available",
 			"borrow 9786041000003\nshelf\nquit\n",
-			"đã mượn: Tắt đèn, còn 0/3\n" +
+			"đã mượn: Số Đỏ, còn 0/3\n" +
 				"Dế Mèn phiêu lưu ký [9786041000001] còn 2/2\n" +
+				"Đại Việt sử ký [9786041000004] còn 1/1\n" +
+				"Go [9786041000005] còn 2/2\n" +
 				"tạm biệt\n",
 		},
 		{
@@ -62,25 +66,40 @@ func TestRunCommands(t *testing.T) {
 				"đã mượn: Dế Mèn phiêu lưu ký, còn 0/2\n" +
 				"hết sách: Dế Mèn phiêu lưu ký\n" +
 				"1. Dế Mèn phiêu lưu ký [9786041000001] còn 0/2\n" +
-				"2. Số Đỏ [9786041000002] còn 0/1\n" +
-				"3. Tắt đèn [9786041000003] còn 1/3\n" +
+				"2. Vũ trụ [9786041000002] còn 0/1\n" +
+				"3. Số Đỏ [9786041000003] còn 1/3\n" +
+				"4. Đại Việt sử ký [9786041000004] còn 1/1\n" +
+				"5. Go [9786041000005] còn 2/2\n" +
 				"tạm biệt\n",
 		},
 		{
 			"titles lists books on shelf",
 			"titles\nborrow 9786041000003\ntitles\nquit\n",
-			"Dế Mèn phiêu lưu ký\nTắt đèn\nđã mượn: Tắt đèn, còn 0/3\nDế Mèn phiêu lưu ký\ntạm biệt\n",
+			"Dế Mèn phiêu lưu ký\nSố Đỏ\nĐại Việt sử ký\nGo\n" +
+				"đã mượn: Số Đỏ, còn 0/3\n" +
+				"Dế Mèn phiêu lưu ký\nĐại Việt sử ký\nGo\ntạm biệt\n",
 		},
 		{
 			"newest year",
 			"newest\nquit\n",
-			"năm xuất bản mới nhất: 1941\ntạm biệt\n",
+			"năm xuất bản mới nhất: 2023\ntạm biệt\n",
 		},
 		{
 			"member lookup",
 			"member 2\nmember 9\nmember abc\nmember\nquit\n",
 			"2. Trần Thị Bình\nkhông tìm thấy bạn đọc: 9\n" +
 				"mã bạn đọc không hợp lệ: \"abc\"\ncách dùng: member <id>\ntạm biệt\n",
+		},
+		{
+			"report counts books per genre in genre order",
+			"report\nquit\n",
+			"Fiction: 2\nScience: 1\nHistory: 1\nTech: 1\ntạm biệt\n",
+		},
+		{
+			"report is stable across runs",
+			"report\nreport\nquit\n",
+			"Fiction: 2\nScience: 1\nHistory: 1\nTech: 1\n" +
+				"Fiction: 2\nScience: 1\nHistory: 1\nTech: 1\ntạm biệt\n",
 		},
 		{
 			"fee table",
@@ -121,10 +140,10 @@ func TestRunCommands(t *testing.T) {
 
 func TestRunNewestOnEmptyLibrary(t *testing.T) {
 	var out strings.Builder
-	if err := run(strings.NewReader("newest\ntitles\nlist\n"), &out, newLibrary(nil, nil)); err != nil {
+	if err := run(strings.NewReader("newest\ntitles\nlist\nreport\n"), &out, newLibrary(nil, nil)); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := out.String(), "kho chưa có sách\ntạm biệt\n"; got != want {
+	if got, want := out.String(), "kho chưa có sách\nkho chưa có sách\ntạm biệt\n"; got != want {
 		t.Errorf("got %q, want %q", got, want)
 	}
 }
@@ -132,8 +151,8 @@ func TestRunNewestOnEmptyLibrary(t *testing.T) {
 func TestNewLibraryKeepsOrderAndDedupes(t *testing.T) {
 	books := append(defaultBooks(), defaultBooks()[0])
 	lib := newLibrary(books, nil)
-	if lib.books.Len() != 3 || len(lib.snapshot()) != 3 {
-		t.Errorf("Len = %d, snapshot = %d; want 3, 3", lib.books.Len(), len(lib.snapshot()))
+	if lib.books.Len() != 5 || len(lib.snapshot()) != 5 {
+		t.Errorf("Len = %d, snapshot = %d; want 5, 5", lib.books.Len(), len(lib.snapshot()))
 	}
 }
 
