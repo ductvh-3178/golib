@@ -13,3 +13,18 @@ func TestMethodDemo(t *testing.T) {
 		t.Errorf("methodDemo output:\n%s\nwant:\n%s", got, want)
 	}
 }
+
+func TestTypeDemo(t *testing.T) {
+	var out strings.Builder
+	typeDemo(&out)
+	want := "int 42\n" +
+		"string \"Go\"\n" +
+		"Stringer Tech\n" +
+		"kiểu khác float64\n" +
+		"nil\n" +
+		"Stringer #2 Học Go (2024) [Tech] 3/3 [ebook 12MB]\n" +
+		"eb.Available: 3 -> 2\n"
+	if got := out.String(); got != want {
+		t.Errorf("typeDemo output:\n%s\nwant:\n%s", got, want)
+	}
+}
