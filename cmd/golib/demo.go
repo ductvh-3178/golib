@@ -5,6 +5,7 @@ import (
 	"io"
 
 	"github.com/ductvh-3178/golib/internal/catalog"
+	"github.com/ductvh-3178/golib/internal/shelf"
 )
 
 func methodDemo(out io.Writer) {
@@ -27,4 +28,16 @@ func typeDemo(out io.Writer) {
 	before := eb.Available
 	eb.Borrow()
 	fmt.Fprintf(out, "eb.Available: %d -> %d\n", before, eb.Available)
+}
+
+func shelfDemo(out io.Writer) {
+	s := shelf.Shelf{
+		{ID: 1, Title: "Go", Year: 2015, Genre: catalog.Tech, Copies: 2, Available: 1},
+		{ID: 2, Title: "Dế Mèn phiêu lưu ký", Year: 1941, Genre: catalog.Fiction, Copies: 1, Available: 1},
+		{ID: 3, Title: "C", Year: 1978, Genre: catalog.Tech, Copies: 1, Available: 0},
+		{ID: 4, Title: "Rust", Year: 2018, Genre: catalog.Tech, Copies: 3, Available: 3},
+	}
+	tech := s.Filter(func(b catalog.Book) bool { return b.Genre == catalog.Tech && b.IsAvailable() })
+	fmt.Fprintln(out, tech.Map(func(b catalog.Book) string { return b.Title }))
+	fmt.Fprintln(out, tech.Map(func(b catalog.Book) int { return b.Year }))
 }

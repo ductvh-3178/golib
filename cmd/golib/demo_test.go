@@ -28,3 +28,11 @@ func TestTypeDemo(t *testing.T) {
 		t.Errorf("typeDemo output:\n%s\nwant:\n%s", got, want)
 	}
 }
+
+func TestShelfDemo(t *testing.T) {
+	var out strings.Builder
+	shelfDemo(&out)
+	if got, want := out.String(), "[Go Rust]\n[2015 2018]\n"; got != want {
+		t.Errorf("shelfDemo output = %q, want %q", got, want)
+	}
+}
