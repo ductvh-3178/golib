@@ -14,6 +14,7 @@ import (
 )
 
 func main() {
+	methodDemo(os.Stdout)
 	fmt.Println(banner("0.1"))
 	if err := run(os.Stdin, os.Stdout, newLibrary(defaultBooks(), defaultMembers())); err != nil {
 		fmt.Fprintln(os.Stderr, "lỗi đọc dữ liệu:", err)
