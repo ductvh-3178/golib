@@ -18,6 +18,8 @@ func (c *Catalog) GroupByGenre() map[Genre][]Book {
 	return groups
 }
 
+var _ fmt.Stringer = Genre(0)
+
 func (g Genre) String() string { return genreName(g) }
 
 func genreName(g Genre) string {
