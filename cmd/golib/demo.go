@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"io"
 
@@ -40,4 +41,15 @@ func shelfDemo(out io.Writer) {
 	tech := s.Filter(func(b catalog.Book) bool { return b.Genre == catalog.Tech && b.IsAvailable() })
 	fmt.Fprintln(out, tech.Map(func(b catalog.Book) string { return b.Title }))
 	fmt.Fprintln(out, tech.Map(func(b catalog.Book) int { return b.Year }))
+}
+
+func validateDemo(out io.Writer) {
+	bad := catalog.Book{ISBN: "123", Title: "", Copies: 2, Available: 5}
+	err := bad.Validate()
+	fmt.Fprintln(out, err)
+	if ve, ok := errors.AsType[*catalog.ValidationError](err); ok {
+		fmt.Fprintln(out, "trường lỗi đầu tiên:", ve.Field)
+	}
+	good := catalog.Book{ISBN: "9786041000005", Title: "Go", Copies: 2, Available: 2}
+	fmt.Fprintln(out, "Validate() == nil:", good.Validate() == nil)
 }

@@ -36,3 +36,13 @@ func TestShelfDemo(t *testing.T) {
 		t.Errorf("shelfDemo output = %q, want %q", got, want)
 	}
 }
+
+func TestValidateDemo(t *testing.T) {
+	var out strings.Builder
+	validateDemo(&out)
+	want := "ISBN: must have 13 digits\nTitle: is empty\nAvailable: must be in [0, Copies]\n" +
+		"trường lỗi đầu tiên: ISBN\nValidate() == nil: true\n"
+	if got := out.String(); got != want {
+		t.Errorf("validateDemo output:\n%s\nwant:\n%s", got, want)
+	}
+}
