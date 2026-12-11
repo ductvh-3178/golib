@@ -33,20 +33,26 @@ func TestRunCommands(t *testing.T) {
 		{
 			"borrow until out of stock",
 			"borrow 3 1\nborrow 3 2\nquit\n",
-			"đã mượn: Số Đỏ, còn 0/3\nSách đã hết bản\ntạm biệt\n",
+			"đã mượn: Số Đỏ, còn 0/3\nSách đã hết bản\n" +
+				"thao tác borrow sách 3 thất bại: cli: borrow member=2 book=3: no copies available\ntạm biệt\n",
 		},
 		{
 			"return needs an active loan by that member",
 			"borrow 1 1\nreturn 1 2\nreturn 1 1\nreturn 1 1\nquit\n",
 			"đã mượn: Dế Mèn phiêu lưu ký, còn 1/2\n" +
 				"Bạn đọc không mượn cuốn này\n" +
+				"thao tác return sách 1 thất bại: cli: return member=2 book=1: book not borrowed by this member\n" +
 				"đã trả: Dế Mèn phiêu lưu ký, còn 2/2\n" +
-				"Bạn đọc không mượn cuốn này\ntạm biệt\n",
+				"Bạn đọc không mượn cuốn này\n" +
+				"thao tác return sách 1 thất bại: cli: return member=1 book=1: book not borrowed by this member\ntạm biệt\n",
 		},
 		{
 			"unknown book",
 			"borrow 99 1\nreturn 99 1\nquit\n",
-			"Không tìm thấy sách\nKhông tìm thấy sách\ntạm biệt\n",
+			"Không tìm thấy sách\n" +
+				"thao tác borrow sách 99 thất bại: cli: borrow member=1 book=99: book not found\n" +
+				"Không tìm thấy sách\n" +
+				"thao tác return sách 99 thất bại: cli: return member=1 book=99: book not found\ntạm biệt\n",
 		},
 		{
 			"wrong argument count or non-numeric ids",
@@ -68,6 +74,7 @@ func TestRunCommands(t *testing.T) {
 				"đã mượn: Go, còn 1/2\n" +
 				"đã mượn: Go, còn 0/2\n" +
 				"Bạn đọc đã mượn tối đa 3 cuốn\n" +
+				"thao tác borrow sách 4 thất bại: cli: borrow member=1 book=4: loan limit of 3 books reached\n" +
 				"đã mượn: Đại Việt sử ký, còn 0/1\ntạm biệt\n",
 		},
 		{
@@ -85,6 +92,7 @@ func TestRunCommands(t *testing.T) {
 			"đã mượn: Dế Mèn phiêu lưu ký, còn 1/2\n" +
 				"đã mượn: Dế Mèn phiêu lưu ký, còn 0/2\n" +
 				"Sách đã hết bản\n" +
+				"thao tác borrow sách 1 thất bại: cli: borrow member=1 book=1: no copies available\n" +
 				"1. Dế Mèn phiêu lưu ký [9786041000001] còn 0/2\n" +
 				"2. Vũ trụ [9786041000002] còn 0/1\n" +
 				"3. Số Đỏ [9786041000003] còn 1/3\n" +

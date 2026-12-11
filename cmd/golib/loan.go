@@ -30,7 +30,11 @@ func loan(out io.Writer, lib *library, cmd string, args []string) {
 		op, verb = lib.books.Return, "đã trả"
 	}
 	if err := op(bookID, memberID); err != nil {
+		err = fmt.Errorf("cli: %w", err)
 		fmt.Fprintln(out, loanMessage(err))
+		if le, ok := errors.AsType[*catalog.LoanError](err); ok {
+			fmt.Fprintf(out, "thao tác %s sách %d thất bại: %v\n", le.Op, le.BookID, err)
+		}
 		return
 	}
 	b, _ := lib.books.Book(bookID)

@@ -2,7 +2,6 @@ package catalog
 
 import (
 	"cmp"
-	"fmt"
 	"maps"
 	"slices"
 )
@@ -44,13 +43,13 @@ func (l *Library) activeLoans(memberID int) int {
 func (l *Library) Borrow(bookID, memberID int) error {
 	b, ok := l.books[bookID]
 	if !ok {
-		return fmt.Errorf("borrow book %d for member %d: %w", bookID, memberID, ErrNotFound)
+		return &LoanError{Op: "borrow", MemberID: memberID, BookID: bookID, Err: ErrNotFound}
 	}
 	if l.activeLoans(memberID) >= MaxLoans {
-		return fmt.Errorf("borrow book %d for member %d: %w", bookID, memberID, ErrLimitReached)
+		return &LoanError{Op: "borrow", MemberID: memberID, BookID: bookID, Err: ErrLimitReached}
 	}
 	if !b.Borrow() {
-		return fmt.Errorf("borrow book %d for member %d: %w", bookID, memberID, ErrNoCopies)
+		return &LoanError{Op: "borrow", MemberID: memberID, BookID: bookID, Err: ErrNoCopies}
 	}
 	l.books[bookID] = b
 	l.loans[loanKey{bookID, memberID}]++
@@ -60,11 +59,11 @@ func (l *Library) Borrow(bookID, memberID int) error {
 func (l *Library) Return(bookID, memberID int) error {
 	b, ok := l.books[bookID]
 	if !ok {
-		return fmt.Errorf("return book %d for member %d: %w", bookID, memberID, ErrNotFound)
+		return &LoanError{Op: "return", MemberID: memberID, BookID: bookID, Err: ErrNotFound}
 	}
 	key := loanKey{bookID, memberID}
 	if l.loans[key] == 0 {
-		return fmt.Errorf("return book %d for member %d: %w", bookID, memberID, ErrNotBorrowed)
+		return &LoanError{Op: "return", MemberID: memberID, BookID: bookID, Err: ErrNotBorrowed}
 	}
 	b.Return()
 	l.books[bookID] = b

@@ -11,3 +11,16 @@ var (
 	ErrLimitReached = fmt.Errorf("loan limit of %d books reached", MaxLoans)
 	ErrNotBorrowed  = errors.New("book not borrowed by this member")
 )
+
+type LoanError struct {
+	Op       string
+	MemberID int
+	BookID   int
+	Err      error
+}
+
+func (e *LoanError) Error() string {
+	return fmt.Sprintf("%s member=%d book=%d: %v", e.Op, e.MemberID, e.BookID, e.Err)
+}
+
+func (e *LoanError) Unwrap() error { return e.Err }
