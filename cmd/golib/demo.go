@@ -53,3 +53,12 @@ func validateDemo(out io.Writer) {
 	good := catalog.Book{ISBN: "9786041000005", Title: "Go", Copies: 2, Available: 2}
 	fmt.Fprintln(out, "Validate() == nil:", good.Validate() == nil)
 }
+
+func importDemo(out io.Writer) {
+	lines := []string{"9786041234567;Go", "bad-line", "9786049876543;Rust"}
+	books, errs := catalog.ImportLines(lines)
+	fmt.Fprintf(out, "nhập %d/%d dòng, %d lỗi\n", len(books), len(lines), len(errs))
+	for _, err := range errs {
+		fmt.Fprintln(out, "lỗi:", err)
+	}
+}

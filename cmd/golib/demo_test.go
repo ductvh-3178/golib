@@ -46,3 +46,13 @@ func TestValidateDemo(t *testing.T) {
 		t.Errorf("validateDemo output:\n%s\nwant:\n%s", got, want)
 	}
 }
+
+func TestImportDemo(t *testing.T) {
+	var out strings.Builder
+	importDemo(&out)
+	want := "nhập 2/3 dòng, 1 lỗi\n" +
+		"lỗi: dòng \"bad-line\": runtime error: index out of range [1] with length 1\n"
+	if got := out.String(); got != want {
+		t.Errorf("importDemo output:\n%s\nwant:\n%s", got, want)
+	}
+}
