@@ -32,27 +32,47 @@ func TestRunCommands(t *testing.T) {
 		},
 		{
 			"borrow until out of stock",
-			"borrow 9786041000003\nborrow 9786041000003\nquit\n",
-			"đã mượn: Số Đỏ, còn 0/3\nhết sách: Số Đỏ\ntạm biệt\n",
+			"borrow 3 1\nborrow 3 2\nquit\n",
+			"đã mượn: Số Đỏ, còn 0/3\nSách đã hết bản\ntạm biệt\n",
 		},
 		{
-			"return never exceeds copies",
-			"return 9786041000002\nreturn 9786041000002\nquit\n",
-			"đã trả: Vũ trụ, còn 1/1\nkhông có bản nào đang mượn: Vũ trụ\ntạm biệt\n",
+			"return needs an active loan by that member",
+			"borrow 1 1\nreturn 1 2\nreturn 1 1\nreturn 1 1\nquit\n",
+			"đã mượn: Dế Mèn phiêu lưu ký, còn 1/2\n" +
+				"Bạn đọc không mượn cuốn này\n" +
+				"đã trả: Dế Mèn phiêu lưu ký, còn 2/2\n" +
+				"Bạn đọc không mượn cuốn này\ntạm biệt\n",
 		},
 		{
-			"unknown isbn",
-			"borrow 123\nreturn 123\nquit\n",
-			"không tìm thấy: 123\nkhông tìm thấy: 123\ntạm biệt\n",
+			"unknown book",
+			"borrow 99 1\nreturn 99 1\nquit\n",
+			"Không tìm thấy sách\nKhông tìm thấy sách\ntạm biệt\n",
 		},
 		{
-			"missing or extra isbn",
-			"borrow\nreturn 1 2\nquit\n",
-			"cách dùng: borrow <isbn>\ncách dùng: return <isbn>\ntạm biệt\n",
+			"wrong argument count or non-numeric ids",
+			"borrow\nreturn 1\nborrow 1 2 3\nborrow x 1\nquit\n",
+			"cách dùng: borrow <mã sách> <mã bạn đọc>\n" +
+				"cách dùng: return <mã sách> <mã bạn đọc>\n" +
+				"cách dùng: borrow <mã sách> <mã bạn đọc>\n" +
+				"mã không hợp lệ: x 1\ntạm biệt\n",
+		},
+		{
+			"unknown member",
+			"borrow 1 9\nquit\n",
+			"không tìm thấy bạn đọc: 9\ntạm biệt\n",
+		},
+		{
+			"member limit of three books",
+			"borrow 1 1\nborrow 5 1\nborrow 5 1\nborrow 4 1\nborrow 4 2\nquit\n",
+			"đã mượn: Dế Mèn phiêu lưu ký, còn 1/2\n" +
+				"đã mượn: Go, còn 1/2\n" +
+				"đã mượn: Go, còn 0/2\n" +
+				"Bạn đọc đã mượn tối đa 3 cuốn\n" +
+				"đã mượn: Đại Việt sử ký, còn 0/1\ntạm biệt\n",
 		},
 		{
 			"shelf skips books with nothing available",
-			"borrow 9786041000003\nshelf\nquit\n",
+			"borrow 3 1\nshelf\nquit\n",
 			"đã mượn: Số Đỏ, còn 0/3\n" +
 				"Dế Mèn phiêu lưu ký [9786041000001] còn 2/2\n" +
 				"Đại Việt sử ký [9786041000004] còn 1/1\n" +
@@ -61,10 +81,10 @@ func TestRunCommands(t *testing.T) {
 		},
 		{
 			"borrow persists across commands",
-			"borrow 9786041000001\nborrow 9786041000001\nborrow 9786041000001\nlist\nquit\n",
+			"borrow 1 1\nborrow 1 2\nborrow 1 1\nlist\nquit\n",
 			"đã mượn: Dế Mèn phiêu lưu ký, còn 1/2\n" +
 				"đã mượn: Dế Mèn phiêu lưu ký, còn 0/2\n" +
-				"hết sách: Dế Mèn phiêu lưu ký\n" +
+				"Sách đã hết bản\n" +
 				"1. Dế Mèn phiêu lưu ký [9786041000001] còn 0/2\n" +
 				"2. Vũ trụ [9786041000002] còn 0/1\n" +
 				"3. Số Đỏ [9786041000003] còn 1/3\n" +
@@ -74,7 +94,7 @@ func TestRunCommands(t *testing.T) {
 		},
 		{
 			"titles lists books on shelf",
-			"titles\nborrow 9786041000003\ntitles\nquit\n",
+			"titles\nborrow 3 1\ntitles\nquit\n",
 			"Dế Mèn phiêu lưu ký\nSố Đỏ\nĐại Việt sử ký\nGo\n" +
 				"đã mượn: Số Đỏ, còn 0/3\n" +
 				"Dế Mèn phiêu lưu ký\nĐại Việt sử ký\nGo\ntạm biệt\n",
@@ -115,7 +135,7 @@ func TestRunCommands(t *testing.T) {
 		},
 		{
 			"blank lines and extra spaces are skipped",
-			"\n   \n\t\n  borrow   9786041000001  \nquit\n",
+			"\n   \n\t\n  borrow   1   1  \nquit\n",
 			"đã mượn: Dế Mèn phiêu lưu ký, còn 1/2\ntạm biệt\n",
 		},
 		{
@@ -125,7 +145,7 @@ func TestRunCommands(t *testing.T) {
 		},
 		{
 			"end of input without quit",
-			"borrow 9786041000001",
+			"borrow 1 1",
 			"đã mượn: Dế Mèn phiêu lưu ký, còn 1/2\ntạm biệt\n",
 		},
 	}
@@ -151,8 +171,8 @@ func TestRunNewestOnEmptyLibrary(t *testing.T) {
 func TestNewLibraryKeepsOrderAndDedupes(t *testing.T) {
 	books := append(defaultBooks(), defaultBooks()[0])
 	lib := newLibrary(books, nil)
-	if lib.books.Len() != 5 || len(lib.snapshot()) != 5 {
-		t.Errorf("Len = %d, snapshot = %d; want 5, 5", lib.books.Len(), len(lib.snapshot()))
+	if got := len(lib.snapshot()); got != 5 {
+		t.Errorf("snapshot has %d books, want 5", got)
 	}
 }
 

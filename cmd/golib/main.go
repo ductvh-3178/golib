@@ -69,21 +69,7 @@ loop:
 			}
 			showMember(out, lib, args[0])
 		case "borrow", "return":
-			if len(args) != 1 {
-				fmt.Fprintf(out, "cách dùng: %s <isbn>\n", cmd)
-				continue
-			}
-			b, ok := lib.books.Get(args[0])
-			if !ok {
-				fmt.Fprintf(out, "không tìm thấy: %s\n", args[0])
-				continue
-			}
-			if cmd == "borrow" {
-				borrow(out, &b)
-			} else {
-				giveBack(out, &b)
-			}
-			lib.books.Put(b.ISBN, b)
+			loan(out, lib, cmd, args)
 		default:
 			fmt.Fprintf(out, "lệnh không hợp lệ: %q\n", cmd)
 		}
@@ -107,23 +93,6 @@ func showMember(out io.Writer, lib *library, rawID string) {
 		return
 	}
 	fmt.Fprintf(out, "%d. %s\n", m.ID, m.Name)
-}
-
-func borrow(out io.Writer, b *catalog.Book) {
-	if !catalog.Borrow(&b.Available) {
-		fmt.Fprintf(out, "hết sách: %s\n", b.Title)
-		return
-	}
-	fmt.Fprintf(out, "đã mượn: %s, còn %d/%d\n", b.Title, b.Available, b.Copies)
-}
-
-func giveBack(out io.Writer, b *catalog.Book) {
-	if b.Available >= b.Copies {
-		fmt.Fprintf(out, "không có bản nào đang mượn: %s\n", b.Title)
-		return
-	}
-	catalog.Return(&b.Available, b.Copies)
-	fmt.Fprintf(out, "đã trả: %s, còn %d/%d\n", b.Title, b.Available, b.Copies)
 }
 
 func printGenreReport(out io.Writer, books []catalog.Book) {
