@@ -6,18 +6,26 @@ import (
 	"path/filepath"
 )
 
-func CopyFile(src, dst string) error {
-	in, err := os.Open(src)
+// CopyFile copies src to dst, both relative to root, creating dst's directory.
+func CopyFile(root *os.Root, src, dst string) (err error) {
+	in, err := root.Open(src)
 	if err != nil {
 		return err
 	}
 	defer in.Close()
 
-	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+	if err := root.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
 		return err
 	}
-	return writeFile(dst, func(w io.Writer) error {
-		_, err := io.Copy(w, in)
+	out, err := root.Create(dst)
+	if err != nil {
 		return err
-	})
+	}
+	defer func() {
+		if cerr := out.Close(); err == nil {
+			err = cerr
+		}
+	}()
+	_, err = io.Copy(out, in)
+	return err
 }

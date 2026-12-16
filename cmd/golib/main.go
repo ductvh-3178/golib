@@ -57,7 +57,7 @@ loop:
 				fmt.Fprintln(out, errImportUsage)
 				continue
 			}
-			if err := importDir(out, lib, rest); err != nil {
+			if err := importFromData(out, lib, rest); err != nil {
 				fmt.Fprintln(out, err)
 			}
 		case "list":

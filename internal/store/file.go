@@ -30,11 +30,11 @@ func LoadFile(path string) ([]catalog.Book, error) {
 }
 
 func SaveFile(path string, books []catalog.Book) error {
-	return writeFile(path, func(w io.Writer) error { return WriteBooks(w, books) })
+	return WriteFileAtomic(path, func(w io.Writer) error { return WriteBooks(w, books) })
 }
 
 func SaveReport(path string, books []catalog.Book) error {
-	return writeFile(path, func(w io.Writer) error { return WriteReport(w, books) })
+	return WriteFileAtomic(path, func(w io.Writer) error { return WriteReport(w, books) })
 }
 
 func WriteReport(w io.Writer, books []catalog.Book) error {
@@ -43,17 +43,4 @@ func WriteReport(w io.Writer, books []catalog.Book) error {
 		fmt.Fprintf(bw, "%s %v\n", b.ISBN, b)
 	}
 	return bw.Flush()
-}
-
-func writeFile(path string, write func(io.Writer) error) (err error) {
-	f, err := os.Create(path)
-	if err != nil {
-		return err
-	}
-	defer func() {
-		if cerr := f.Close(); err == nil {
-			err = cerr
-		}
-	}()
-	return write(f)
 }

@@ -102,7 +102,7 @@ func TestImportIgnoresOwnCatalogAndBackups(t *testing.T) {
 func TestImportInSession(t *testing.T) {
 	importTree(t)
 	got := session(t, "data", "import data/import\nimport\nimport data/nope\nquit\n")
-	if !strings.HasPrefix(got, "đã nhập 3 sách từ 2 file\ncách dùng: import <thư-mục>\nnhập data/nope: ") {
+	if !strings.HasPrefix(got, "đã nhập 3 sách từ 2 file\ncách dùng: import <tên trong data/>\nnhập data/nope: ") {
 		t.Errorf("session = %q", got)
 	}
 }
@@ -112,6 +112,47 @@ func TestCommandUsageErrors(t *testing.T) {
 	for _, args := range [][]string{{"import"}, {"import", "a", "b"}, {"nope"}} {
 		if code, out, errOut := command(t, args...); code == 0 || out != "" || !strings.Contains(errOut, "cách dùng") {
 			t.Errorf("golib %q = %d, %q, %q; want usage error", args, code, out, errOut)
+		}
+	}
+}
+
+func TestImportStaysInsideData(t *testing.T) {
+	importTree(t)
+	outside := csvHeader + "1,9786041000007,Lộ,A,2015,Tech,1,1\n"
+	writeFiles(t, map[string]string{"secret.csv": outside, "ngoai/x.csv": outside})
+	for link, target := range map[string]string{
+		"data/evil": "/etc/passwd", "data/evil-dir": "../ngoai", "data/links/leak.csv": "../../secret.csv",
+	} {
+		if err := os.MkdirAll(filepath.Dir(link), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(target, link); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, arg := range []string{"../secret.csv", "data/../../secret.csv", "/etc/passwd", "evil", "data/evil", "evil-dir", "evil-dir/x.csv", "links"} {
+		code, _, errOut := command(t, "import", arg)
+		if code != 1 || !strings.Contains(errOut, "path escapes from parent") {
+			t.Errorf("import %s = %d, %q; want path escapes from parent", arg, code, errOut)
+		}
+	}
+	if got := session(t, "data", "list\n"); got != "catalog rỗng\ntạm biệt\n" {
+		t.Errorf("outside data reached the catalog: %q", got)
+	}
+}
+
+func TestImportAcceptsNamesRelativeToData(t *testing.T) {
+	for arg, want := range map[string]string{
+		"import":                "đã nhập 3 sách từ 2 file\n",
+		"data/import/":          "đã nhập 3 sách từ 2 file\n",
+		"data":                  "đã nhập 3 sách từ 2 file\n",
+		"import/kho/b.csv":      "đã nhập 1 sách từ 1 file\n",
+		"./data/import/a.csv":   "đã nhập 2 sách từ 1 file\n",
+		"import/.cache/../kho/": "đã nhập 1 sách từ 1 file\n",
+	} {
+		importTree(t)
+		if code, out, errOut := command(t, "import", arg); code != 0 || out != want {
+			t.Errorf("import %s = %d, %q, %q; want %q", arg, code, out, errOut, want)
 		}
 	}
 }

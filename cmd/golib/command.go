@@ -6,7 +6,7 @@ import (
 	"io"
 )
 
-var errImportUsage = errors.New("cách dùng: import <thư-mục>")
+var errImportUsage = errors.New("cách dùng: import <tên trong data/>")
 
 func runCommand(name string, args []string, out, errOut io.Writer) int {
 	switch name {
@@ -21,7 +21,7 @@ func runCommand(name string, args []string, out, errOut io.Writer) int {
 			return 2
 		}
 	default:
-		fmt.Fprintf(errOut, "lệnh không hợp lệ: %q\ncách dùng: golib [import <thư-mục> | import-demo <nguồn>...]\n", name)
+		fmt.Fprintf(errOut, "lệnh không hợp lệ: %q\ncách dùng: golib [import <tên trong data/> | import-demo <nguồn>...]\n", name)
 		return 2
 	}
 	return 0
@@ -35,5 +35,5 @@ func importCommand(args []string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	return errors.Join(importDir(out, lib, args[0]), lib.save())
+	return errors.Join(importFromData(out, lib, args[0]), lib.save())
 }

@@ -61,15 +61,28 @@ func TestMergeSumsCopiesOfSameISBN(t *testing.T) {
 
 func TestCopyFile(t *testing.T) {
 	dir := t.TempDir()
-	writeTree(t, dir, map[string]string{"a.csv": "nội dung\n", "backup/a.csv": "bản cũ dài hơn bản mới\n"})
-	dst := filepath.Join(dir, "backup", "a.csv")
-	if err := CopyFile(filepath.Join(dir, "a.csv"), dst); err != nil {
+	writeTree(t, dir, map[string]string{"data/a.csv": "nội dung\n", "data/backup/a.csv": "bản cũ dài hơn bản mới\n", "secret": "mật\n"})
+	root, err := os.OpenRoot(filepath.Join(dir, "data"))
+	if err != nil {
 		t.Fatal(err)
 	}
-	if got, err := os.ReadFile(dst); err != nil || string(got) != "nội dung\n" {
-		t.Errorf("copy = %q, %v", got, err)
+	defer root.Close()
+
+	for _, dst := range []string{"backup/a.csv", "moi/sau/a.csv"} {
+		if err := CopyFile(root, "a.csv", dst); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := root.ReadFile(dst); err != nil || string(got) != "nội dung\n" {
+			t.Errorf("%s = %q, %v", dst, got, err)
+		}
 	}
-	if err := CopyFile(filepath.Join(dir, "missing.csv"), filepath.Join(dir, "new", "x.csv")); !errors.Is(err, fs.ErrNotExist) {
+	if err := CopyFile(root, "missing.csv", "x.csv"); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("CopyFile(missing) = %v, want ErrNotExist", err)
+	}
+	if err := CopyFile(root, "../secret", "x.csv"); err == nil {
+		t.Error("CopyFile read a file outside root")
+	}
+	if err := CopyFile(root, "a.csv", "../x.csv"); err == nil {
+		t.Error("CopyFile wrote a file outside root")
 	}
 }

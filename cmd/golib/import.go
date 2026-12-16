@@ -12,34 +12,72 @@ import (
 	"github.com/ductvh-3178/golib/internal/store"
 )
 
-func importDir(out io.Writer, lib *library, root string) error {
-	paths, err := store.FindCSV(root)
+func importFromData(out io.Writer, lib *library, arg string) error {
+	if err := os.MkdirAll(lib.dataDir, 0o755); err != nil {
+		return err
+	}
+	root, err := os.OpenRoot(lib.dataDir)
 	if err != nil {
-		return fmt.Errorf("nhập %s: %w", root, err)
+		return err
+	}
+	defer root.Close()
+
+	names, err := csvNames(root, lib.nameInData(arg))
+	if err != nil {
+		return fmt.Errorf("nhập %s: %w", arg, err)
 	}
 	var books, files int
 	var errs []error
-	for _, path := range paths {
-		if lib.owns(path) {
+	for _, name := range names {
+		if isOwnFile(name) {
 			continue
 		}
-		n, err := importFile(lib, path)
+		n, err := importFile(lib, root, name)
 		if err != nil {
-			errs = append(errs, fmt.Errorf("nhập %s: %w", path, err))
+			errs = append(errs, fmt.Errorf("nhập %s: %w", name, err))
 			continue
 		}
 		books += n
 		files++
-		if err := store.CopyFile(path, filepath.Join(lib.dataDir, "backup", filepath.Base(path))); err != nil {
-			errs = append(errs, fmt.Errorf("sao lưu %s: %w", path, err))
+		if err := store.CopyFile(root, name, filepath.Join("backup", filepath.Base(name))); err != nil {
+			errs = append(errs, fmt.Errorf("sao lưu %s: %w", name, err))
 		}
 	}
 	fmt.Fprintf(out, "đã nhập %d sách từ %d file\n", books, files)
 	return errors.Join(errs...)
 }
 
-func importFile(lib *library, path string) (int, error) {
-	books, err := readCSV(path)
+// nameInData turns "data/import" into "import" so both spellings work.
+func (l *library) nameInData(arg string) string {
+	name, dir := filepath.Clean(arg), filepath.Clean(l.dataDir)
+	if name == dir {
+		return "."
+	}
+	return strings.TrimPrefix(name, dir+string(filepath.Separator))
+}
+
+func csvNames(root *os.Root, name string) ([]string, error) {
+	info, err := root.Stat(name)
+	if err != nil {
+		return nil, err
+	}
+	if !info.IsDir() {
+		return []string{name}, nil
+	}
+	paths, err := store.FindCSV(filepath.Join(root.Name(), name))
+	if err != nil {
+		return nil, err
+	}
+	for i, path := range paths {
+		if paths[i], err = filepath.Rel(root.Name(), path); err != nil {
+			return nil, err
+		}
+	}
+	return paths, nil
+}
+
+func importFile(lib *library, root *os.Root, name string) (int, error) {
+	books, err := readCSV(root, name)
 	if err != nil {
 		return 0, err
 	}
@@ -47,8 +85,8 @@ func importFile(lib *library, path string) (int, error) {
 	return len(books), nil
 }
 
-func readCSV(path string) ([]catalog.Book, error) {
-	f, err := os.Open(path)
+func readCSV(root *os.Root, name string) ([]catalog.Book, error) {
+	f, err := root.Open(name)
 	if err != nil {
 		return nil, err
 	}
@@ -56,9 +94,8 @@ func readCSV(path string) ([]catalog.Book, error) {
 	return store.ReadBooks(f)
 }
 
-// owns reports whether path is golib's own catalog or a backup: importing
+// isOwnFile reports whether name is golib's own catalog or a backup: importing
 // those would count books twice and overwrite a backup with itself.
-func (l *library) owns(path string) bool {
-	rel, err := filepath.Rel(l.dataDir, path)
-	return err == nil && (rel == "books.csv" || strings.HasPrefix(rel, "backup"+string(filepath.Separator)))
+func isOwnFile(name string) bool {
+	return name == "books.csv" || strings.HasPrefix(name, "backup"+string(filepath.Separator))
 }
