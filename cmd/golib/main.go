@@ -46,12 +46,20 @@ loop:
 			continue
 		}
 		cmd, args := fields[0], fields[1:]
+		rest := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(sc.Text()), cmd))
 		switch cmd {
 		case "quit":
 			break loop
 		case "add":
-			_, spec, _ := strings.Cut(strings.TrimSpace(sc.Text()), cmd)
-			addBook(out, lib, spec)
+			addBook(out, lib, rest)
+		case "import":
+			if rest == "" {
+				fmt.Fprintln(out, errImportUsage)
+				continue
+			}
+			if err := importDir(out, lib, rest); err != nil {
+				fmt.Fprintln(out, err)
+			}
 		case "list":
 			books := lib.snapshot()
 			if len(books) == 0 {
