@@ -11,7 +11,7 @@ import (
 
 const readDelay = 100 * time.Millisecond
 
-var errImportUsage = errors.New("cách dùng: golib import [-mode seq|go|add] <nguồn>...")
+var errImportDemoUsage = errors.New("cách dùng: golib import-demo [-mode seq|go|add] <nguồn>...")
 
 type syncWriter struct {
 	mu sync.Mutex
@@ -24,15 +24,15 @@ func (s *syncWriter) Write(p []byte) (int, error) {
 	return s.w.Write(p)
 }
 
-func runImport(args []string, out io.Writer) error {
-	fs := flag.NewFlagSet("import", flag.ContinueOnError)
+func runImportDemo(args []string, out io.Writer) error {
+	fs := flag.NewFlagSet("import-demo", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	mode := fs.String("mode", "go", "")
 	if err := fs.Parse(args); err != nil {
-		return fmt.Errorf("%w\n%w", err, errImportUsage)
+		return fmt.Errorf("%w\n%w", err, errImportDemoUsage)
 	}
 	if fs.NArg() == 0 {
-		return errImportUsage
+		return errImportDemoUsage
 	}
 
 	var importAll func(io.Writer, []string)
@@ -45,7 +45,7 @@ func runImport(args []string, out io.Writer) error {
 	case "add":
 		importAll, label = importWithAddDone, "wg.Add + wg.Done"
 	default:
-		return fmt.Errorf("chế độ không hợp lệ: %q\n%w", *mode, errImportUsage)
+		return fmt.Errorf("chế độ không hợp lệ: %q\n%w", *mode, errImportDemoUsage)
 	}
 
 	start := time.Now()

@@ -8,7 +8,7 @@ import (
 	"testing/synctest"
 )
 
-func TestRunImport(t *testing.T) {
+func TestRunImportDemo(t *testing.T) {
 	cases := []struct {
 		name, elapsed string
 		args          []string
@@ -21,7 +21,7 @@ func TestRunImport(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				var out strings.Builder
-				if err := runImport(append(tc.args, "kho-a.csv", "kho-b.csv", "kho-c.csv"), &out); err != nil {
+				if err := runImportDemo(append(tc.args, "kho-a.csv", "kho-b.csv", "kho-c.csv"), &out); err != nil {
 					t.Fatal(err)
 				}
 				lines := strings.Split(strings.TrimSpace(out.String()), "\n")
@@ -38,14 +38,14 @@ func TestRunImport(t *testing.T) {
 	}
 }
 
-func TestRunImportRejectsBadArgs(t *testing.T) {
+func TestRunImportDemoRejectsBadArgs(t *testing.T) {
 	for _, args := range [][]string{nil, {"-mode", "seq"}, {"-mode", "nope", "kho-a.csv"}, {"-x", "kho-a.csv"}} {
 		var out strings.Builder
-		if err := runImport(args, &out); !errors.Is(err, errImportUsage) {
-			t.Errorf("runImport(%q) = %v, want usage error", args, err)
+		if err := runImportDemo(args, &out); !errors.Is(err, errImportDemoUsage) {
+			t.Errorf("runImportDemo(%q) = %v, want usage error", args, err)
 		}
 		if out.Len() != 0 {
-			t.Errorf("runImport(%q) printed %q before failing", args, out.String())
+			t.Errorf("runImportDemo(%q) printed %q before failing", args, out.String())
 		}
 	}
 }

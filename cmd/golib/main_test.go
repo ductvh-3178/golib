@@ -10,10 +10,11 @@ import (
 func runScript(t *testing.T, script string) string {
 	t.Helper()
 	var out strings.Builder
-	if err := run(strings.NewReader(script), &out, newLibrary(defaultBooks(), defaultMembers())); err != nil {
+	dir := t.TempDir()
+	if err := run(strings.NewReader(script), &out, newLibrary(dir, defaultBooks(), defaultMembers())); err != nil {
 		t.Fatalf("run returned error: %v", err)
 	}
-	return out.String()
+	return strings.ReplaceAll(out.String(), dir, "data")
 }
 
 func TestRunCommands(t *testing.T) {
@@ -121,13 +122,13 @@ func TestRunCommands(t *testing.T) {
 		{
 			"report counts books per genre in genre order",
 			"report\nquit\n",
-			"Fiction: 2\nScience: 1\nHistory: 1\nTech: 1\ntạm biệt\n",
+			"Fiction: 2\nScience: 1\nHistory: 1\nTech: 1\nđã ghi data/report.txt (5 sách)\ntạm biệt\n",
 		},
 		{
 			"report is stable across runs",
 			"report\nreport\nquit\n",
-			"Fiction: 2\nScience: 1\nHistory: 1\nTech: 1\n" +
-				"Fiction: 2\nScience: 1\nHistory: 1\nTech: 1\ntạm biệt\n",
+			"Fiction: 2\nScience: 1\nHistory: 1\nTech: 1\nđã ghi data/report.txt (5 sách)\n" +
+				"Fiction: 2\nScience: 1\nHistory: 1\nTech: 1\nđã ghi data/report.txt (5 sách)\ntạm biệt\n",
 		},
 		{
 			"fee table",
@@ -166,28 +167,22 @@ func TestRunCommands(t *testing.T) {
 	}
 }
 
-func TestRunNewestOnEmptyLibrary(t *testing.T) {
+func TestRunOnEmptyLibrary(t *testing.T) {
 	var out strings.Builder
-	if err := run(strings.NewReader("newest\ntitles\nlist\nreport\n"), &out, newLibrary(nil, nil)); err != nil {
+	dir := t.TempDir()
+	if err := run(strings.NewReader("newest\ntitles\nlist\nreport\n"), &out, newLibrary(dir, nil, nil)); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := out.String(), "kho chưa có sách\nkho chưa có sách\ntạm biệt\n"; got != want {
+	want := "kho chưa có sách\ncatalog rỗng\nkho chưa có sách\nđã ghi data/report.txt (0 sách)\ntạm biệt\n"
+	if got := strings.ReplaceAll(out.String(), dir, "data"); got != want {
 		t.Errorf("got %q, want %q", got, want)
-	}
-}
-
-func TestNewLibraryKeepsOrderAndDedupes(t *testing.T) {
-	books := append(defaultBooks(), defaultBooks()[0])
-	lib := newLibrary(books, nil)
-	if got := len(lib.snapshot()); got != 5 {
-		t.Errorf("snapshot has %d books, want 5", got)
 	}
 }
 
 func TestRunReportsReadError(t *testing.T) {
 	readErr := errors.New("disk gone")
 	var out strings.Builder
-	err := run(iotest.ErrReader(readErr), &out, newLibrary(defaultBooks(), defaultMembers()))
+	err := run(iotest.ErrReader(readErr), &out, newLibrary(t.TempDir(), defaultBooks(), defaultMembers()))
 	if !errors.Is(err, readErr) {
 		t.Fatalf("run error = %v, want %v", err, readErr)
 	}

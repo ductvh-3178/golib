@@ -25,9 +25,9 @@ func loan(out io.Writer, lib *library, cmd string, args []string) {
 		return
 	}
 
-	op, verb := lib.books.Borrow, "đã mượn"
+	op, verb := lib.loans.Borrow, "đã mượn"
 	if cmd == "return" {
-		op, verb = lib.books.Return, "đã trả"
+		op, verb = lib.loans.Return, "đã trả"
 	}
 	if err := op(bookID, memberID); err != nil {
 		err = fmt.Errorf("cli: %w", err)
@@ -37,7 +37,7 @@ func loan(out io.Writer, lib *library, cmd string, args []string) {
 		}
 		return
 	}
-	b, _ := lib.books.Book(bookID)
+	b, _ := lib.books.Get(bookID)
 	fmt.Fprintf(out, "%s: %s, còn %d/%d\n", verb, b.Title, b.Available, b.Copies)
 }
 

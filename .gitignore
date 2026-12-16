@@ -3,3 +3,4 @@ bin/
 .takumi/state/
 *.test
 *.out
+/data/

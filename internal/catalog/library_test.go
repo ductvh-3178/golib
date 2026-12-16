@@ -5,11 +5,26 @@ import (
 	"testing"
 )
 
+type mapStore map[int]Book
+
+func (m mapStore) Get(id int) (Book, bool) {
+	b, ok := m[id]
+	return b, ok
+}
+
+func (m mapStore) Update(b Book) bool {
+	_, ok := m[b.ID]
+	if ok {
+		m[b.ID] = b
+	}
+	return ok
+}
+
 func newTestLibrary() *Library {
-	return NewLibrary([]Book{
-		{ID: 1, Title: "Dế Mèn phiêu lưu ký", Copies: 2, Available: 2},
-		{ID: 2, Title: "Vũ trụ", Copies: 1, Available: 0},
-		{ID: 3, Title: "Số Đỏ", Copies: 5, Available: 5},
+	return NewLibrary(mapStore{
+		1: {ID: 1, Title: "Dế Mèn phiêu lưu ký", Copies: 2, Available: 2},
+		2: {ID: 2, Title: "Vũ trụ", Copies: 1, Available: 0},
+		3: {ID: 3, Title: "Số Đỏ", Copies: 5, Available: 5},
 	})
 }
 
@@ -38,12 +53,12 @@ func TestBorrowErrors(t *testing.T) {
 			if tc.setup != nil {
 				tc.setup(l)
 			}
-			before, _ := l.Book(tc.bookID)
+			before, _ := l.books.Get(tc.bookID)
 			err := l.Borrow(tc.bookID, tc.memberID)
 			if !errors.Is(err, tc.wantErr) {
 				t.Fatalf("Borrow(%d, %d) = %v, want errors.Is %v", tc.bookID, tc.memberID, err, tc.wantErr)
 			}
-			after, _ := l.Book(tc.bookID)
+			after, _ := l.books.Get(tc.bookID)
 			wantAvail := before.Available
 			if tc.wantErr == nil {
 				wantAvail--
@@ -90,21 +105,10 @@ func TestReturnErrors(t *testing.T) {
 	if err := l.Return(1, 1); err != nil {
 		t.Errorf("Return own loan = %v, want nil", err)
 	}
-	if b, _ := l.Book(1); b.Available != 2 {
+	if b, _ := l.books.Get(1); b.Available != 2 {
 		t.Errorf("Available after return = %d, want 2", b.Available)
 	}
 	if err := l.Return(1, 1); !errors.Is(err, ErrNotBorrowed) {
 		t.Errorf("second Return = %v, want ErrNotBorrowed", err)
-	}
-}
-
-func TestLibraryBooksSortedByID(t *testing.T) {
-	l := NewLibrary([]Book{{ID: 3}, {ID: 1}, {ID: 2}})
-	var ids []int
-	for _, b := range l.Books() {
-		ids = append(ids, b.ID)
-	}
-	if len(ids) != 3 || ids[0] != 1 || ids[1] != 2 || ids[2] != 3 {
-		t.Errorf("Books IDs = %v, want [1 2 3]", ids)
 	}
 }

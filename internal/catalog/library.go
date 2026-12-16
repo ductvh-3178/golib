@@ -1,33 +1,19 @@
 package catalog
 
-import (
-	"cmp"
-	"maps"
-	"slices"
-)
-
 type loanKey struct{ bookID, memberID int }
 
+type BookStore interface {
+	Get(id int) (Book, bool)
+	Update(b Book) bool
+}
+
 type Library struct {
-	books map[int]Book
+	books BookStore
 	loans map[loanKey]int
 }
 
-func NewLibrary(books []Book) *Library {
-	l := &Library{books: make(map[int]Book, len(books)), loans: make(map[loanKey]int)}
-	for _, b := range books {
-		l.books[b.ID] = b
-	}
-	return l
-}
-
-func (l *Library) Book(id int) (Book, bool) {
-	b, ok := l.books[id]
-	return b, ok
-}
-
-func (l *Library) Books() []Book {
-	return slices.SortedFunc(maps.Values(l.books), func(a, b Book) int { return cmp.Compare(a.ID, b.ID) })
+func NewLibrary(books BookStore) *Library {
+	return &Library{books: books, loans: make(map[loanKey]int)}
 }
 
 func (l *Library) activeLoans(memberID int) int {
@@ -41,7 +27,7 @@ func (l *Library) activeLoans(memberID int) int {
 }
 
 func (l *Library) Borrow(bookID, memberID int) error {
-	b, ok := l.books[bookID]
+	b, ok := l.books.Get(bookID)
 	if !ok {
 		return &LoanError{Op: "borrow", MemberID: memberID, BookID: bookID, Err: ErrNotFound}
 	}
@@ -51,13 +37,13 @@ func (l *Library) Borrow(bookID, memberID int) error {
 	if !b.Borrow() {
 		return &LoanError{Op: "borrow", MemberID: memberID, BookID: bookID, Err: ErrNoCopies}
 	}
-	l.books[bookID] = b
+	l.books.Update(b)
 	l.loans[loanKey{bookID, memberID}]++
 	return nil
 }
 
 func (l *Library) Return(bookID, memberID int) error {
-	b, ok := l.books[bookID]
+	b, ok := l.books.Get(bookID)
 	if !ok {
 		return &LoanError{Op: "return", MemberID: memberID, BookID: bookID, Err: ErrNotFound}
 	}
@@ -66,7 +52,7 @@ func (l *Library) Return(bookID, memberID int) error {
 		return &LoanError{Op: "return", MemberID: memberID, BookID: bookID, Err: ErrNotBorrowed}
 	}
 	b.Return()
-	l.books[bookID] = b
+	l.books.Update(b)
 	if l.loans[key]--; l.loans[key] == 0 {
 		delete(l.loans, key)
 	}

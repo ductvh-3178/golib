@@ -13,13 +13,16 @@ import (
 	"github.com/ductvh-3178/golib/internal/catalog"
 )
 
+const dataDir = "data"
+
 func main() {
-	if len(os.Args) > 1 && os.Args[1] == "import" {
-		if err := runImport(os.Args[2:], os.Stdout); err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			os.Exit(2)
-		}
-		return
+	if len(os.Args) > 1 {
+		os.Exit(runCommand(os.Args[1], os.Args[2:], os.Stdout, os.Stderr))
+	}
+	lib, err := openLibrary(dataDir)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
 	}
 	methodDemo(os.Stdout)
 	typeDemo(os.Stdout)
@@ -28,8 +31,8 @@ func main() {
 	importDemo(os.Stdout)
 	trapDemo(os.Stdout)
 	fmt.Println(banner("0.1"))
-	if err := run(os.Stdin, os.Stdout, newLibrary(defaultBooks(), defaultMembers())); err != nil {
-		fmt.Fprintln(os.Stderr, "lỗi đọc dữ liệu:", err)
+	if err := run(os.Stdin, os.Stdout, lib); err != nil {
+		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
 }
@@ -46,8 +49,14 @@ loop:
 		switch cmd {
 		case "quit":
 			break loop
+		case "add":
+			_, spec, _ := strings.Cut(strings.TrimSpace(sc.Text()), cmd)
+			addBook(out, lib, spec)
 		case "list":
 			books := lib.snapshot()
+			if len(books) == 0 {
+				fmt.Fprintln(out, "catalog rỗng")
+			}
 			for n, title := range catalog.Indexed(books) {
 				b := books[n-1]
 				fmt.Fprintf(out, "%d. %s [%s] còn %d/%d\n", n, title, b.ISBN, b.Available, b.Copies)
@@ -72,6 +81,12 @@ loop:
 			printFeeTable(out)
 		case "report":
 			printGenreReport(out, lib.snapshot())
+			path, err := lib.saveReport()
+			if err != nil {
+				fmt.Fprintln(out, err)
+				continue
+			}
+			fmt.Fprintf(out, "đã ghi %s (%d sách)\n", path, len(lib.snapshot()))
 		case "member":
 			if len(args) != 1 {
 				fmt.Fprintln(out, "cách dùng: member <id>")
@@ -85,6 +100,9 @@ loop:
 		}
 	}
 	if err := sc.Err(); err != nil {
+		return fmt.Errorf("lỗi đọc lệnh: %w", err)
+	}
+	if err := lib.save(); err != nil {
 		return err
 	}
 	fmt.Fprintln(out, "tạm biệt")
