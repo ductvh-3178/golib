@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/ductvh-3178/golib/internal/catalog"
 	"github.com/ductvh-3178/golib/internal/store"
@@ -14,6 +15,7 @@ type library struct {
 	books   *store.MemoryStore
 	loans   *catalog.Library
 	members *store.Repo[int, catalog.Member]
+	now     func() time.Time
 }
 
 func defaultMembers() []catalog.Member {
@@ -33,6 +35,7 @@ func newLibrary(dataDir string, books []catalog.Book, members []catalog.Member) 
 		books:   st,
 		loans:   catalog.NewLibrary(st),
 		members: store.NewRepo[int, catalog.Member](),
+		now:     time.Now,
 	}
 	for _, m := range members {
 		lib.members.Put(m.ID, m)

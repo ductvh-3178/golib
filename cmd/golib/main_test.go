@@ -5,13 +5,20 @@ import (
 	"strings"
 	"testing"
 	"testing/iotest"
+	"time"
+
+	"github.com/ductvh-3178/golib/internal/catalog"
 )
+
+var testNow = time.Date(2026, time.October, 8, 9, 30, 0, 0, catalog.VN)
 
 func runScript(t *testing.T, script string) string {
 	t.Helper()
 	var out strings.Builder
 	dir := t.TempDir()
-	if err := run(strings.NewReader(script), &out, newLibrary(dir, defaultBooks(), defaultMembers())); err != nil {
+	lib := newLibrary(dir, defaultBooks(), defaultMembers())
+	lib.now = func() time.Time { return testNow }
+	if err := run(strings.NewReader(script), &out, lib); err != nil {
 		t.Fatalf("run returned error: %v", err)
 	}
 	return strings.ReplaceAll(out.String(), dir, "data")
@@ -34,16 +41,16 @@ func TestRunCommands(t *testing.T) {
 		{
 			"borrow until out of stock",
 			"borrow 3 1\nborrow 3 2\nquit\n",
-			"đã mượn: Số Đỏ, còn 0/3\nSách đã hết bản\n" +
+			"đã mượn: Số Đỏ, còn 0/3\nphiếu #1: mượn 08/10/2026 lúc 09:30, hạn trả 22/10/2026\nSách đã hết bản\n" +
 				"thao tác borrow sách 3 thất bại: cli: borrow member=2 book=3: no copies available\ntạm biệt\n",
 		},
 		{
 			"return needs an active loan by that member",
 			"borrow 1 1\nreturn 1 2\nreturn 1 1\nreturn 1 1\nquit\n",
-			"đã mượn: Dế Mèn phiêu lưu ký, còn 1/2\n" +
+			"đã mượn: Dế Mèn phiêu lưu ký, còn 1/2\nphiếu #1: mượn 08/10/2026 lúc 09:30, hạn trả 22/10/2026\n" +
 				"Bạn đọc không mượn cuốn này\n" +
 				"thao tác return sách 1 thất bại: cli: return member=2 book=1: book not borrowed by this member\n" +
-				"đã trả: Dế Mèn phiêu lưu ký, còn 2/2\n" +
+				"đã trả: Dế Mèn phiêu lưu ký, còn 2/2\nphiếu #1: mượn 08/10/2026 lúc 09:30, hạn trả 22/10/2026; trả 08/10/2026 lúc 09:30, trễ 0 ngày, phí 0 đ\n" +
 				"Bạn đọc không mượn cuốn này\n" +
 				"thao tác return sách 1 thất bại: cli: return member=1 book=1: book not borrowed by this member\ntạm biệt\n",
 		},
@@ -58,9 +65,9 @@ func TestRunCommands(t *testing.T) {
 		{
 			"wrong argument count or non-numeric ids",
 			"borrow\nreturn 1\nborrow 1 2 3\nborrow x 1\nquit\n",
-			"cách dùng: borrow <mã sách> <mã bạn đọc>\n" +
-				"cách dùng: return <mã sách> <mã bạn đọc>\n" +
-				"cách dùng: borrow <mã sách> <mã bạn đọc>\n" +
+			"cách dùng: borrow <mã sách> <mã bạn đọc> [--date YYYY-MM-DD]\n" +
+				"cách dùng: return <mã sách> <mã bạn đọc> [--date YYYY-MM-DD]\n" +
+				"cách dùng: borrow <mã sách> <mã bạn đọc> [--date YYYY-MM-DD]\n" +
 				"mã không hợp lệ: x 1\ntạm biệt\n",
 		},
 		{
@@ -71,17 +78,17 @@ func TestRunCommands(t *testing.T) {
 		{
 			"member limit of three books",
 			"borrow 1 1\nborrow 5 1\nborrow 5 1\nborrow 4 1\nborrow 4 2\nquit\n",
-			"đã mượn: Dế Mèn phiêu lưu ký, còn 1/2\n" +
-				"đã mượn: Go, còn 1/2\n" +
-				"đã mượn: Go, còn 0/2\n" +
+			"đã mượn: Dế Mèn phiêu lưu ký, còn 1/2\nphiếu #1: mượn 08/10/2026 lúc 09:30, hạn trả 22/10/2026\n" +
+				"đã mượn: Go, còn 1/2\nphiếu #2: mượn 08/10/2026 lúc 09:30, hạn trả 22/10/2026\n" +
+				"đã mượn: Go, còn 0/2\nphiếu #3: mượn 08/10/2026 lúc 09:30, hạn trả 22/10/2026\n" +
 				"Bạn đọc đã mượn tối đa 3 cuốn\n" +
 				"thao tác borrow sách 4 thất bại: cli: borrow member=1 book=4: loan limit of 3 books reached\n" +
-				"đã mượn: Đại Việt sử ký, còn 0/1\ntạm biệt\n",
+				"đã mượn: Đại Việt sử ký, còn 0/1\nphiếu #4: mượn 08/10/2026 lúc 09:30, hạn trả 22/10/2026\ntạm biệt\n",
 		},
 		{
 			"shelf skips books with nothing available",
 			"borrow 3 1\nshelf\nquit\n",
-			"đã mượn: Số Đỏ, còn 0/3\n" +
+			"đã mượn: Số Đỏ, còn 0/3\nphiếu #1: mượn 08/10/2026 lúc 09:30, hạn trả 22/10/2026\n" +
 				"Dế Mèn phiêu lưu ký [9786041000001] còn 2/2\n" +
 				"Đại Việt sử ký [9786041000004] còn 1/1\n" +
 				"Go [9786041000005] còn 2/2\n" +
@@ -90,8 +97,8 @@ func TestRunCommands(t *testing.T) {
 		{
 			"borrow persists across commands",
 			"borrow 1 1\nborrow 1 2\nborrow 1 1\nlist\nquit\n",
-			"đã mượn: Dế Mèn phiêu lưu ký, còn 1/2\n" +
-				"đã mượn: Dế Mèn phiêu lưu ký, còn 0/2\n" +
+			"đã mượn: Dế Mèn phiêu lưu ký, còn 1/2\nphiếu #1: mượn 08/10/2026 lúc 09:30, hạn trả 22/10/2026\n" +
+				"đã mượn: Dế Mèn phiêu lưu ký, còn 0/2\nphiếu #2: mượn 08/10/2026 lúc 09:30, hạn trả 22/10/2026\n" +
 				"Sách đã hết bản\n" +
 				"thao tác borrow sách 1 thất bại: cli: borrow member=1 book=1: no copies available\n" +
 				"1. Dế Mèn phiêu lưu ký [9786041000001] còn 0/2\n" +
@@ -105,7 +112,7 @@ func TestRunCommands(t *testing.T) {
 			"titles lists books on shelf",
 			"titles\nborrow 3 1\ntitles\nquit\n",
 			"Dế Mèn phiêu lưu ký\nSố Đỏ\nĐại Việt sử ký\nGo\n" +
-				"đã mượn: Số Đỏ, còn 0/3\n" +
+				"đã mượn: Số Đỏ, còn 0/3\nphiếu #1: mượn 08/10/2026 lúc 09:30, hạn trả 22/10/2026\n" +
 				"Dế Mèn phiêu lưu ký\nĐại Việt sử ký\nGo\ntạm biệt\n",
 		},
 		{
@@ -145,7 +152,7 @@ func TestRunCommands(t *testing.T) {
 		{
 			"blank lines and extra spaces are skipped",
 			"\n   \n\t\n  borrow   1   1  \nquit\n",
-			"đã mượn: Dế Mèn phiêu lưu ký, còn 1/2\ntạm biệt\n",
+			"đã mượn: Dế Mèn phiêu lưu ký, còn 1/2\nphiếu #1: mượn 08/10/2026 lúc 09:30, hạn trả 22/10/2026\ntạm biệt\n",
 		},
 		{
 			"lines after quit are ignored",
@@ -155,7 +162,7 @@ func TestRunCommands(t *testing.T) {
 		{
 			"end of input without quit",
 			"borrow 1 1",
-			"đã mượn: Dế Mèn phiêu lưu ký, còn 1/2\ntạm biệt\n",
+			"đã mượn: Dế Mèn phiêu lưu ký, còn 1/2\nphiếu #1: mượn 08/10/2026 lúc 09:30, hạn trả 22/10/2026\ntạm biệt\n",
 		},
 	}
 	for _, tc := range cases {

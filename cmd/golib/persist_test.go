@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func session(t *testing.T, dir, script string) string {
@@ -14,6 +15,7 @@ func session(t *testing.T, dir, script string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
+	lib.now = func() time.Time { return testNow }
 	var out strings.Builder
 	if err := run(strings.NewReader(script), &out, lib); err != nil {
 		t.Fatal(err)
@@ -24,7 +26,7 @@ func session(t *testing.T, dir, script string) string {
 func TestBooksSurviveRestart(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "data")
 	got := session(t, dir, "list\nadd 9786041000006;Tội ác, hình phạt;Dostoevsky;1866;Fiction;2\nborrow 1 1\nquit\n")
-	if want := "catalog rỗng\nđã thêm sách 1: Tội ác, hình phạt\nđã mượn: Tội ác, hình phạt, còn 1/2\ntạm biệt\n"; got != want {
+	if want := "catalog rỗng\nđã thêm sách 1: Tội ác, hình phạt\nđã mượn: Tội ác, hình phạt, còn 1/2\nphiếu #1: mượn 08/10/2026 lúc 09:30, hạn trả 22/10/2026\ntạm biệt\n"; got != want {
 		t.Errorf("first session = %q, want %q", got, want)
 	}
 	if got, want := session(t, dir, "list\n"), "1. Tội ác, hình phạt [9786041000006] còn 1/2\ntạm biệt\n"; got != want {

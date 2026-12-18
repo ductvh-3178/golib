@@ -1,6 +1,6 @@
 package catalog
 
-type loanKey struct{ bookID, memberID int }
+import "time"
 
 type BookStore interface {
 	Get(id int) (Book, bool)
@@ -9,52 +9,77 @@ type BookStore interface {
 
 type Library struct {
 	books BookStore
-	loans map[loanKey]int
+	loans []Loan
 }
 
 func NewLibrary(books BookStore) *Library {
-	return &Library{books: books, loans: make(map[loanKey]int)}
+	return &Library{books: books}
 }
 
 func (l *Library) activeLoans(memberID int) int {
 	n := 0
-	for key, count := range l.loans {
-		if key.memberID == memberID {
-			n += count
+	for _, loan := range l.loans {
+		if loan.MemberID == memberID && !loan.IsReturned() {
+			n++
 		}
 	}
 	return n
 }
 
 func (l *Library) Borrow(bookID, memberID int) error {
-	b, ok := l.books.Get(bookID)
-	if !ok {
-		return &LoanError{Op: "borrow", MemberID: memberID, BookID: bookID, Err: ErrNotFound}
-	}
-	if l.activeLoans(memberID) >= MaxLoans {
-		return &LoanError{Op: "borrow", MemberID: memberID, BookID: bookID, Err: ErrLimitReached}
-	}
-	if !b.Borrow() {
-		return &LoanError{Op: "borrow", MemberID: memberID, BookID: bookID, Err: ErrNoCopies}
-	}
-	l.books.Update(b)
-	l.loans[loanKey{bookID, memberID}]++
-	return nil
+	_, err := l.BorrowAt(bookID, memberID, time.Now())
+	return err
 }
 
 func (l *Library) Return(bookID, memberID int) error {
+	_, err := l.ReturnAt(bookID, memberID, time.Now())
+	return err
+}
+
+// BorrowAt opens a loan made at the given time, due DueDate(at).
+func (l *Library) BorrowAt(bookID, memberID int, at time.Time) (Loan, error) {
 	b, ok := l.books.Get(bookID)
 	if !ok {
-		return &LoanError{Op: "return", MemberID: memberID, BookID: bookID, Err: ErrNotFound}
+		return Loan{}, &LoanError{Op: "borrow", MemberID: memberID, BookID: bookID, Err: ErrNotFound}
 	}
-	key := loanKey{bookID, memberID}
-	if l.loans[key] == 0 {
-		return &LoanError{Op: "return", MemberID: memberID, BookID: bookID, Err: ErrNotBorrowed}
+	if l.activeLoans(memberID) >= MaxLoans {
+		return Loan{}, &LoanError{Op: "borrow", MemberID: memberID, BookID: bookID, Err: ErrLimitReached}
 	}
-	b.Return()
+	if !b.Borrow() {
+		return Loan{}, &LoanError{Op: "borrow", MemberID: memberID, BookID: bookID, Err: ErrNoCopies}
+	}
 	l.books.Update(b)
-	if l.loans[key]--; l.loans[key] == 0 {
-		delete(l.loans, key)
+	loan := Loan{ID: len(l.loans) + 1, BookID: bookID, MemberID: memberID, BorrowedAt: at, DueAt: DueDate(at)}
+	l.loans = append(l.loans, loan)
+	return loan, nil
+}
+
+// ReturnAt closes the member's oldest open loan of the book at the given time.
+func (l *Library) ReturnAt(bookID, memberID int, at time.Time) (Loan, error) {
+	b, ok := l.books.Get(bookID)
+	if !ok {
+		return Loan{}, &LoanError{Op: "return", MemberID: memberID, BookID: bookID, Err: ErrNotFound}
 	}
-	return nil
+	for i := range l.loans {
+		loan := &l.loans[i]
+		if loan.BookID != bookID || loan.MemberID != memberID || loan.IsReturned() {
+			continue
+		}
+		b.Return()
+		l.books.Update(b)
+		loan.MarkReturned(at)
+		return *loan, nil
+	}
+	return Loan{}, &LoanError{Op: "return", MemberID: memberID, BookID: bookID, Err: ErrNotBorrowed}
+}
+
+// Overdue lists the open loans that are past due at now, oldest first.
+func (l *Library) Overdue(now time.Time) []Loan {
+	var late []Loan
+	for _, loan := range l.loans {
+		if !loan.IsReturned() && loan.LateDays(now) > 0 {
+			late = append(late, loan)
+		}
+	}
+	return late
 }

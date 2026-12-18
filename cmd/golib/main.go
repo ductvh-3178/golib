@@ -103,6 +103,8 @@ loop:
 			showMember(out, lib, args[0])
 		case "borrow", "return":
 			loan(out, lib, cmd, args)
+		case "overdue":
+			printOverdue(out, lib)
 		default:
 			fmt.Fprintf(out, "lệnh không hợp lệ: %q\n", cmd)
 		}
