@@ -24,13 +24,18 @@ func runCommand(name string, args []string, out, errOut io.Writer) int {
 			fmt.Fprintln(errOut, err)
 			return 1
 		}
+	case "remote-list":
+		if err := runRemoteList(args, out); err != nil {
+			fmt.Fprintln(errOut, err)
+			return 1
+		}
 	case "import-demo":
 		if err := runImportDemo(args, out); err != nil {
 			fmt.Fprintln(errOut, err)
 			return 2
 		}
 	default:
-		fmt.Fprintf(errOut, "lệnh không hợp lệ: %q\ncách dùng: golib [init | import <tên trong data/> | import-demo <nguồn>...]\n", name)
+		fmt.Fprintf(errOut, "lệnh không hợp lệ: %q\ncách dùng: golib [init | import <tên trong data/> | remote-list [--api URL] | import-demo <nguồn>...]\n", name)
 		return 2
 	}
 	return 0
