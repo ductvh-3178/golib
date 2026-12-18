@@ -73,11 +73,22 @@ func (l *Library) ReturnAt(bookID, memberID int, at time.Time) (Loan, error) {
 	return Loan{}, &LoanError{Op: "return", MemberID: memberID, BookID: bookID, Err: ErrNotBorrowed}
 }
 
+// OpenLoans lists the loans not yet returned, oldest first.
+func (l *Library) OpenLoans() []Loan {
+	var open []Loan
+	for _, loan := range l.loans {
+		if !loan.IsReturned() {
+			open = append(open, loan)
+		}
+	}
+	return open
+}
+
 // Overdue lists the open loans that are past due at now, oldest first.
 func (l *Library) Overdue(now time.Time) []Loan {
 	var late []Loan
-	for _, loan := range l.loans {
-		if !loan.IsReturned() && loan.LateDays(now) > 0 {
+	for _, loan := range l.OpenLoans() {
+		if loan.LateDays(now) > 0 {
 			late = append(late, loan)
 		}
 	}

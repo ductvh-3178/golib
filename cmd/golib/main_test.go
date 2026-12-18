@@ -18,7 +18,7 @@ func runScript(t *testing.T, script string) string {
 	dir := t.TempDir()
 	lib := newLibrary(dir, defaultBooks(), defaultMembers())
 	lib.now = func() time.Time { return testNow }
-	if err := run(strings.NewReader(script), &out, lib); err != nil {
+	if err := run(t.Context(), strings.NewReader(script), &out, lib); err != nil {
 		t.Fatalf("run returned error: %v", err)
 	}
 	return strings.ReplaceAll(out.String(), dir, "data")
@@ -177,7 +177,7 @@ func TestRunCommands(t *testing.T) {
 func TestRunOnEmptyLibrary(t *testing.T) {
 	var out strings.Builder
 	dir := t.TempDir()
-	if err := run(strings.NewReader("newest\ntitles\nlist\nreport\n"), &out, newLibrary(dir, nil, nil)); err != nil {
+	if err := run(t.Context(), strings.NewReader("newest\ntitles\nlist\nreport\n"), &out, newLibrary(dir, nil, nil)); err != nil {
 		t.Fatal(err)
 	}
 	want := "kho chưa có sách\ncatalog rỗng\nkho chưa có sách\nđã ghi data/report.txt (0 sách)\ntạm biệt\n"
@@ -189,7 +189,7 @@ func TestRunOnEmptyLibrary(t *testing.T) {
 func TestRunReportsReadError(t *testing.T) {
 	readErr := errors.New("disk gone")
 	var out strings.Builder
-	err := run(iotest.ErrReader(readErr), &out, newLibrary(t.TempDir(), defaultBooks(), defaultMembers()))
+	err := run(t.Context(), iotest.ErrReader(readErr), &out, newLibrary(t.TempDir(), defaultBooks(), defaultMembers()))
 	if !errors.Is(err, readErr) {
 		t.Fatalf("run error = %v, want %v", err, readErr)
 	}

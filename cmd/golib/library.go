@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sync"
 	"time"
 
 	"github.com/ductvh-3178/golib/internal/catalog"
@@ -11,6 +12,7 @@ import (
 )
 
 type library struct {
+	mu      sync.Mutex
 	dataDir string
 	books   *store.MemoryStore
 	loans   *catalog.Library

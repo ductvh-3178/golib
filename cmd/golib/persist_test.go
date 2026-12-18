@@ -17,7 +17,7 @@ func session(t *testing.T, dir, script string) string {
 	}
 	lib.now = func() time.Time { return testNow }
 	var out strings.Builder
-	if err := run(strings.NewReader(script), &out, lib); err != nil {
+	if err := run(t.Context(), strings.NewReader(script), &out, lib); err != nil {
 		t.Fatal(err)
 	}
 	return out.String()
@@ -55,7 +55,7 @@ func TestAddRejectsBadInput(t *testing.T) {
 func TestReportFileHasOneLinePerBook(t *testing.T) {
 	dir := t.TempDir()
 	lib := newLibrary(dir, defaultBooks(), nil)
-	if err := run(strings.NewReader("report\n"), &strings.Builder{}, lib); err != nil {
+	if err := run(t.Context(), strings.NewReader("report\n"), &strings.Builder{}, lib); err != nil {
 		t.Fatal(err)
 	}
 	data, err := os.ReadFile(filepath.Join(dir, "report.txt"))
