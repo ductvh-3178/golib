@@ -4,14 +4,18 @@ package apiclient
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
-	"time"
 )
 
 // httpClient is shared so connections are reused; its Timeout covers the
 // whole exchange, body included, so a stuck server cannot hang the CLI.
-var httpClient = &http.Client{Timeout: 5 * time.Second}
+var httpClient = NewClient()
+
+// maxBody caps how much of a response is decoded, so a broken server
+// cannot fill memory within the timeout.
+const maxBody = 1 << 20
 
 type Book struct {
 	ID        int    `json:"id"`
@@ -35,7 +39,7 @@ func ListBooks(baseURL string) ([]Book, error) {
 		return nil, fmt.Errorf("GET %s: %s", target, resp.Status)
 	}
 	var books []Book
-	if err := json.NewDecoder(resp.Body).Decode(&books); err != nil {
+	if err := json.NewDecoder(io.LimitReader(resp.Body, maxBody)).Decode(&books); err != nil {
 		return nil, fmt.Errorf("GET %s: đọc JSON: %w", target, err)
 	}
 	return books, nil

@@ -24,14 +24,22 @@ func main() {
 		slog.Error("nạp catalog", "err", err)
 		os.Exit(1)
 	}
-	st := store.NewMemoryStore()
-	for _, b := range books {
-		st.Add(b)
+	st := store.NewSharedStore(books)
+	reload := func() (int, error) {
+		n, err := st.ReloadFrom(*dataFile)
+		if err == nil {
+			slog.Info("đã nạp lại catalog", "books", n)
+		}
+		return n, err
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	srv := httpapi.NewServer(*addr, httpapi.NewMux(st))
+	go func() {
+		<-ctx.Done()
+		stop()
+	}()
+	srv := httpapi.NewServer(*addr, httpapi.NewHandler(st, reload))
 	slog.Info("golib-api đang chạy", "addr", *addr, "books", len(books))
 	if err := httpapi.Run(ctx, srv); err != nil {
 		slog.Error("server dừng vì lỗi", "err", err)

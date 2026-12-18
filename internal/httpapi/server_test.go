@@ -108,7 +108,13 @@ func TestRunFinishesInFlightRequestOnShutdown(t *testing.T) {
 		body <- string(b)
 	}()
 
-	<-started
+	select {
+	case <-started:
+	case err := <-runErr:
+		t.Fatalf("Run returned %v before serving", err)
+	case <-time.After(5 * time.Second):
+		t.Fatal("request never reached the handler")
+	}
 	cancel()
 	select {
 	case err := <-runErr:

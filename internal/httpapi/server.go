@@ -38,6 +38,7 @@ func Run(ctx context.Context, srv *http.Server) error {
 	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), ShutdownTimeout)
 	defer cancel()
 	if err := srv.Shutdown(shutdownCtx); err != nil {
+		srv.Close()
 		return err
 	}
 	if err := <-serveErr; !errors.Is(err, http.ErrServerClosed) {
