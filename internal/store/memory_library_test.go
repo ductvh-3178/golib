@@ -36,19 +36,18 @@ func TestMemoryLibraryBorrow(t *testing.T) {
 	ctx := t.Context()
 	at := time.Date(2026, 12, 21, 9, 0, 0, 0, catalog.VN)
 	l := NewMemoryLibrary(catalog.Book{Title: "A", Copies: 1, Available: 1})
-	l.now = func() time.Time { return at }
 
-	loan, err := l.Borrow(ctx, 1, 5)
+	loan, err := l.Borrow(ctx, 1, 5, at)
 	if err != nil || loan.BookID != 1 || loan.MemberID != 5 || !loan.BorrowedAt.Equal(at) || !loan.DueAt.Equal(catalog.DueDate(at)) {
 		t.Fatalf("Borrow = %+v, %v", loan, err)
 	}
 	if b, _ := l.GetBook(ctx, 1); b.Available != 0 {
 		t.Errorf("available = %d after the loan, want 0", b.Available)
 	}
-	if _, err := l.Borrow(ctx, 1, 6); !errors.Is(err, catalog.ErrNoCopies) {
+	if _, err := l.Borrow(ctx, 1, 6, at); !errors.Is(err, catalog.ErrNoCopies) {
 		t.Errorf("borrow of a book with no copy left err = %v, want ErrNoCopies", err)
 	}
-	if _, err := l.Borrow(ctx, 9, 5); !errors.Is(err, catalog.ErrNotFound) {
+	if _, err := l.Borrow(ctx, 9, 5, at); !errors.Is(err, catalog.ErrNotFound) {
 		t.Errorf("borrow of a missing book err = %v, want ErrNotFound", err)
 	}
 }
@@ -60,7 +59,7 @@ func TestMemoryLibraryConcurrentBorrowLendsEachCopyOnce(t *testing.T) {
 	var wg sync.WaitGroup
 	for m := 1; m <= members; m++ {
 		wg.Go(func() {
-			if _, err := l.Borrow(t.Context(), 1, m); err == nil {
+			if _, err := l.Borrow(t.Context(), 1, m, time.Now()); err == nil {
 				lent.Add(1)
 			} else if !errors.Is(err, catalog.ErrNoCopies) {
 				t.Errorf("member %d: %v", m, err)
@@ -79,7 +78,7 @@ func TestMemoryLibraryDeleteBook(t *testing.T) {
 		catalog.Book{Title: "A", Copies: 1, Available: 1},
 		catalog.Book{Title: "B", Copies: 2, Available: 2},
 	)
-	if _, err := l.Borrow(ctx, 2, 1); err != nil {
+	if _, err := l.Borrow(ctx, 2, 1, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	if err := l.DeleteBook(ctx, 2); !errors.Is(err, catalog.ErrBookOnLoan) {

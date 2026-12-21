@@ -15,7 +15,6 @@ type MemoryLibrary struct {
 	mu    sync.Mutex
 	books *MemoryStore
 	loans *catalog.Library
-	now   func() time.Time
 }
 
 // NewMemoryLibrary holds books numbered from 1 in the given order.
@@ -24,7 +23,7 @@ func NewMemoryLibrary(books ...catalog.Book) *MemoryLibrary {
 	for _, b := range books {
 		mem.Add(b)
 	}
-	return &MemoryLibrary{books: mem, loans: catalog.NewLibrary(mem), now: time.Now}
+	return &MemoryLibrary{books: mem, loans: catalog.NewLibrary(mem)}
 }
 
 func (l *MemoryLibrary) ListBooks(_ context.Context) ([]catalog.Book, error) {
@@ -71,9 +70,10 @@ func (l *MemoryLibrary) DeleteBook(_ context.Context, id int) error {
 	return nil
 }
 
-// Borrow lends one copy of the book to the member, due 14 days from now.
-func (l *MemoryLibrary) Borrow(_ context.Context, bookID, memberID int) (catalog.Loan, error) {
+// Borrow lends one copy of the book to the member at the given time, due
+// catalog.DueDate(at).
+func (l *MemoryLibrary) Borrow(_ context.Context, bookID, memberID int, at time.Time) (catalog.Loan, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	return l.loans.BorrowAt(bookID, memberID, l.now())
+	return l.loans.BorrowAt(bookID, memberID, at)
 }

@@ -72,7 +72,7 @@ var routeCases = []routeCase{
 	{name: "401 mượn không key", method: "POST", target: "/loans", body: `{"book_id":1}`, routeWant: routeWant{status: 401, bodyHas: `"missing or invalid API key"`}},
 	{name: "401 thêm sách key sai", method: "POST", target: "/books", body: `{"isbn":"9780000000001","title":"Go","copies":1}`, key: "k-mallory", routeWant: routeWant{status: 401}},
 	{name: "201 thêm sách", method: "POST", target: "/books", body: `{"isbn":"9780000000001","title":"Go","copies":1}`, key: "k-alice", routeWant: routeWant{status: 201, location: "/books/3", bodyHas: `"id":3`}},
-	{name: "201 mượn sách", method: "POST", target: "/loans", body: `{"book_id":1}`, key: "k-bob", routeWant: routeWant{status: 201, bodyHas: `"MemberID":2`}},
+	{name: "201 mượn sách", method: "POST", target: "/loans", body: `{"book_id":1}`, key: "k-bob", routeWant: routeWant{status: 201, bodyHas: `"member_id":2`}},
 	{name: "409 ISBN trùng", method: "POST", target: "/books", body: `{"isbn":"9786041000001","title":"Go","copies":1}`, key: "k-alice", routeWant: routeWant{status: 409, bodyHas: `"isbn already exists"`}},
 	{name: "409 sách hết bản", method: "POST", target: "/loans", body: `{"book_id":2}`, key: "k-alice", routeWant: routeWant{status: 409, bodyHas: `"no copies available"`}},
 	{name: "307 path có //", method: "GET", target: "/books//1", routeWant: routeWant{status: 307, location: "/books/1"},
@@ -95,6 +95,7 @@ var routeCases = []routeCase{
 	{name: "409 admin xoá sách đang cho mượn", method: "DELETE", target: "/admin/books/2", key: "k-alice", routeWant: routeWant{status: 409, bodyHas: `"book has copies on loan"`}},
 	{name: "404 admin xoá sách không có", method: "DELETE", target: "/admin/books/99", key: "k-alice", routeWant: routeWant{status: 404, bodyHas: `"book not found"`}},
 	{name: "400 admin xoá id chữ", method: "DELETE", target: "/admin/books/abc", key: "k-alice", routeWant: routeWant{status: 400}},
+	{name: "200 event", method: "POST", target: "/events", body: `{"type":"loan.returned","data":{"loan_id":42}}`, routeWant: routeWant{status: 200, bodyHas: `{"result":"trả phiếu 42"}`}},
 	{name: "500 do panic", method: "GET", target: "/debug/panic", routeWant: routeWant{status: 500, bodyHas: `{"error":"internal error"}`}},
 }
 

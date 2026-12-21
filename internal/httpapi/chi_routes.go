@@ -15,6 +15,7 @@ func (a *API) ChiRoutes() *chi.Mux {
 	r.Get("/books/{id}", a.getBook)
 	r.With(a.requireKey).Post("/books", a.createBook)
 	r.With(a.requireKey).Post("/loans", a.createLoan)
+	r.Post("/events", a.handleEvent)
 	r.Get("/debug/panic", debugPanic)
 	r.Route("/admin", func(r chi.Router) {
 		r.Use(a.requireKey)

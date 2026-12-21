@@ -22,10 +22,10 @@ func (a *API) createLoan(w http.ResponseWriter, r *http.Request) {
 		writeFieldErrors(w, map[string]string{"book_id": "phải là số nguyên dương"})
 		return
 	}
-	loan, err := a.store.Borrow(r.Context(), in.BookID, memberID)
+	loan, err := a.store.Borrow(r.Context(), in.BookID, memberID, a.now())
 	if err != nil {
 		a.writeStoreError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, loan)
+	writeJSON(w, http.StatusCreated, toLoanJSON(loan))
 }

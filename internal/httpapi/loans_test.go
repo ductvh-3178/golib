@@ -10,28 +10,47 @@ import (
 )
 
 func TestCreateLoanForKeyOwner(t *testing.T) {
-	h := NewAPI(sampleLibrary(), nil, testKeys).Routes()
-	for _, tc := range []struct {
+	api := NewAPI(sampleLibrary(), nil, testKeys)
+	at := time.Date(2026, 10, 8, 9, 30, 0, 0, catalog.VN)
+	api.now = func() time.Time { return at }
+	h := api.Routes()
+	for i, tc := range []struct {
 		key        string
 		wantMember int
 	}{{"k-alice", 1}, {"k-bob", 2}} {
 		rec := request(t, h, "POST", "/loans", `{"book_id":1}`, APIKeyHeader, tc.key)
-		if rec.Code != 201 {
-			t.Fatalf("%s: status = %d %s, want 201", tc.key, rec.Code, rec.Body)
-		}
-		loan := decodeBody[catalog.Loan](t, rec)
-		if loan.BookID != 1 || loan.MemberID != tc.wantMember || loan.ReturnedAt != nil {
-			t.Errorf("%s: loan = %+v, want member %d", tc.key, loan, tc.wantMember)
-		}
-		if want := `"MemberID":` + strconv.Itoa(tc.wantMember); !strings.Contains(rec.Body.String(), want) {
-			t.Errorf("body %s lacks %s", rec.Body, want)
-		}
-		if want := catalog.DueDate(loan.BorrowedAt); !loan.DueAt.Equal(want) || time.Since(loan.BorrowedAt) > time.Minute {
-			t.Errorf("BorrowedAt %v DueAt %v, want now and %v", loan.BorrowedAt, loan.DueAt, want)
+		want := `{"id":` + strconv.Itoa(i+1) + `,"book_id":1,"member_id":` + strconv.Itoa(tc.wantMember) +
+			`,"borrowed_at":"2026-10-08T09:30:00+07:00","due_at":"2026-10-22"}`
+		if rec.Code != 201 || strings.TrimSpace(rec.Body.String()) != want {
+			t.Errorf("%s: got %d %s, want 201 %s", tc.key, rec.Code, rec.Body, want)
 		}
 	}
 	if book := decodeBody[catalog.Book](t, request(t, h, "GET", "/books/1", "")); book.Available != 0 {
 		t.Errorf("book 1 available = %d after two loans, want 0", book.Available)
+	}
+}
+
+func TestLoanDueDate(t *testing.T) {
+	cases := []struct {
+		name     string
+		borrowed time.Time
+		want     string
+	}{
+		{"mượn sáng 08/10", time.Date(2026, 10, 8, 9, 30, 0, 0, catalog.VN), `"due_at":"2026-10-22"`},
+		{"mượn 23:59 ngày 08/10 vẫn tính ngày 08", time.Date(2026, 10, 8, 23, 59, 0, 0, catalog.VN), `"due_at":"2026-10-22"`},
+		{"17:30 UTC ngày 07/10 đã là 08/10 ở Việt Nam", time.Date(2026, 10, 7, 17, 30, 0, 0, time.UTC), `"borrowed_at":"2026-10-08T00:30:00+07:00","due_at":"2026-10-22"`},
+		{"qua tháng và năm", time.Date(2026, 12, 21, 8, 0, 0, 0, catalog.VN), `"due_at":"2027-01-04"`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			api := NewAPI(sampleLibrary(), nil, testKeys)
+			api.now = func() time.Time { return tc.borrowed }
+			rec := request(t, api.Routes(), "POST", "/loans", `{"book_id":1}`, APIKeyHeader, "k-alice")
+			t.Logf("%s", strings.TrimSpace(rec.Body.String()))
+			if rec.Code != 201 || !strings.Contains(rec.Body.String(), tc.want) {
+				t.Errorf("got %d %s, want 201 with %s", rec.Code, rec.Body, tc.want)
+			}
+		})
 	}
 }
 

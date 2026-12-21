@@ -11,7 +11,7 @@ import (
 
 func TestBookJSON(t *testing.T) {
 	borrowed := time.Date(2026, 10, 8, 9, 30, 0, 0, catalog.VN)
-	returned := borrowed.Add(48 * time.Hour)
+	returned := borrowed.Add(48 * time.Hour).UTC()
 	loan := catalog.Loan{ID: 7, BookID: 1, MemberID: 2, BorrowedAt: borrowed, DueAt: catalog.DueDate(borrowed)}
 	returnedLoan := loan
 	returnedLoan.ReturnedAt = &returned
@@ -26,9 +26,9 @@ func TestBookJSON(t *testing.T) {
 		{"sách thiếu author và year", catalog.Book{ID: 2, ISBN: "9786041000002", Title: "Vũ trụ", Genre: catalog.Science, Copies: 1, Available: 1},
 			`{"id":2,"isbn":"9786041000002","title":"Vũ trụ","genre":"science","copies":1,"available":1}`},
 		{"phiếu chưa trả", toLoanJSON(loan),
-			`{"id":7,"book_id":1,"member_id":2,"borrowed_at":"2026-10-08T09:30:00+07:00","due_at":"2026-10-22T00:00:00+07:00"}`},
+			`{"id":7,"book_id":1,"member_id":2,"borrowed_at":"2026-10-08T09:30:00+07:00","due_at":"2026-10-22"}`},
 		{"phiếu đã trả", toLoanJSON(returnedLoan),
-			`{"id":7,"book_id":1,"member_id":2,"borrowed_at":"2026-10-08T09:30:00+07:00","due_at":"2026-10-22T00:00:00+07:00","returned_at":"2026-10-10T09:30:00+07:00"}`},
+			`{"id":7,"book_id":1,"member_id":2,"borrowed_at":"2026-10-08T09:30:00+07:00","due_at":"2026-10-22","returned_at":"2026-10-10T09:30:00+07:00"}`},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

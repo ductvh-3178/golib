@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/ductvh-3178/golib/internal/catalog"
 )
@@ -77,7 +78,7 @@ func (s failingStore) GetBook(context.Context, int) (catalog.Book, error) {
 func (s failingStore) CreateBook(context.Context, catalog.Book) (catalog.Book, error) {
 	return catalog.Book{}, s.err
 }
-func (s failingStore) Borrow(context.Context, int, int) (catalog.Loan, error) {
+func (s failingStore) Borrow(context.Context, int, int, time.Time) (catalog.Loan, error) {
 	return catalog.Loan{}, s.err
 }
 

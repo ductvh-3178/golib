@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/ductvh-3178/golib/internal/catalog"
 )
@@ -21,7 +22,7 @@ type Store interface {
 	ListBooks(ctx context.Context) ([]catalog.Book, error)
 	GetBook(ctx context.Context, id int) (catalog.Book, error)
 	CreateBook(ctx context.Context, b catalog.Book) (catalog.Book, error)
-	Borrow(ctx context.Context, bookID, memberID int) (catalog.Loan, error)
+	Borrow(ctx context.Context, bookID, memberID int, at time.Time) (catalog.Loan, error)
 	DeleteBook(ctx context.Context, id int) error
 }
 
@@ -29,6 +30,7 @@ type API struct {
 	store  Store
 	logger *slog.Logger
 	keys   map[[sha256.Size]byte]int
+	now    func() time.Time
 }
 
 // NewAPI serves s. keys maps each API key to the member it identifies; an
@@ -44,7 +46,7 @@ func NewAPI(s Store, logger *slog.Logger, keys map[string]int) *API {
 			digests[sha256.Sum256([]byte(key))] = member
 		}
 	}
-	return &API{store: s, logger: logger, keys: digests}
+	return &API{store: s, logger: logger, keys: digests, now: time.Now}
 }
 
 // Routes registers every endpoint; adding a book or a loan and everything
@@ -58,6 +60,7 @@ func (a *API) Routes() *http.ServeMux {
 	mux.HandleFunc("GET /books/{id}", a.getBook)
 	mux.Handle("POST /books", a.requireKey(http.HandlerFunc(a.createBook)))
 	mux.Handle("POST /loans", a.requireKey(http.HandlerFunc(a.createLoan)))
+	mux.HandleFunc("POST /events", a.handleEvent)
 	mux.HandleFunc("GET /debug/panic", debugPanic)
 	mux.Handle("/admin/", http.StripPrefix("/admin", a.requireKey(a.adminRoutes())))
 	return mux
