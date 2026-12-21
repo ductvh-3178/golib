@@ -8,20 +8,6 @@ import (
 	"github.com/ductvh-3178/golib/internal/catalog"
 )
 
-type bookJSON struct {
-	ID        int    `json:"id"`
-	ISBN      string `json:"isbn"`
-	Title     string `json:"title"`
-	Author    string `json:"author"`
-	Year      int    `json:"year"`
-	Copies    int    `json:"copies"`
-	Available int    `json:"available"`
-}
-
-func toBookJSON(b catalog.Book) bookJSON {
-	return bookJSON{ID: b.ID, ISBN: b.ISBN, Title: b.Title, Author: b.Author, Year: b.Year, Copies: b.Copies, Available: b.Available}
-}
-
 type newBookJSON struct {
 	ISBN   string `json:"isbn"`
 	Title  string `json:"title"`
@@ -36,11 +22,10 @@ func (a *API) listBooks(w http.ResponseWriter, r *http.Request) {
 		a.writeStoreError(w, r, err)
 		return
 	}
-	out := make([]bookJSON, len(books))
-	for i, b := range books {
-		out[i] = toBookJSON(b)
+	if books == nil {
+		books = []catalog.Book{}
 	}
-	writeJSON(w, http.StatusOK, out)
+	writeJSON(w, http.StatusOK, books)
 }
 
 // pathID reads the {id} wildcard, answering 400 when it is not a positive integer.
@@ -63,7 +48,7 @@ func (a *API) getBook(w http.ResponseWriter, r *http.Request) {
 		a.writeStoreError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, toBookJSON(b))
+	writeJSON(w, http.StatusOK, b)
 }
 
 // createBook adds a book; copies defaults to 1 and every copy starts on the shelf.
@@ -92,5 +77,5 @@ func (a *API) createBook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Location", fmt.Sprintf("/books/%d", b.ID))
-	writeJSON(w, http.StatusCreated, toBookJSON(b))
+	writeJSON(w, http.StatusCreated, b)
 }

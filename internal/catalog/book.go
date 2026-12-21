@@ -1,14 +1,14 @@
 package catalog
 
 type Book struct {
-	ID        int
-	ISBN      string
-	Title     string
-	Author    string
-	Year      int
-	Genre     Genre
-	Copies    int
-	Available int
+	ID        int    `json:"id"`
+	ISBN      string `json:"isbn"`
+	Title     string `json:"title"`
+	Author    string `json:"author,omitempty"`
+	Year      int    `json:"year,omitzero"`
+	Genre     Genre  `json:"genre"`
+	Copies    int    `json:"copies"`
+	Available int    `json:"available"`
 }
 
 type Member struct {

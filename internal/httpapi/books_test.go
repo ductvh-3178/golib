@@ -18,9 +18,9 @@ func TestCreateBook(t *testing.T) {
 		wantBody     string
 	}{
 		{"chỉ có ISBN", `{"ISBN":"9780000000001"}`, 201, "/books/3",
-			`{"id":3,"isbn":"9780000000001","title":"","author":"","year":0,"copies":1,"available":1}`},
+			`{"id":3,"isbn":"9780000000001","title":"","genre":"fiction","copies":1,"available":1}`},
 		{"đủ trường, mọi bản trên kệ", `{"isbn":"9780000000002","title":"Tắt đèn","author":"Ngô Tất Tố","year":1939,"copies":4}`, 201, "/books/3",
-			`{"id":3,"isbn":"9780000000002","title":"Tắt đèn","author":"Ngô Tất Tố","year":1939,"copies":4,"available":4}`},
+			`{"id":3,"isbn":"9780000000002","title":"Tắt đèn","author":"Ngô Tất Tố","year":1939,"genre":"fiction","copies":4,"available":4}`},
 		{"ISBN trùng", `{"isbn":"9786041000001"}`, 409, "", `{"error":"isbn already exists"}`},
 		{"ISBN 12 chữ số", `{"isbn":"978000000000"}`, 400, "", `{"error":"isbn must have 13 digits"}`},
 		{"ISBN có chữ", `{"isbn":"978000000000X"}`, 400, "", `{"error":"isbn must have 13 digits"}`},

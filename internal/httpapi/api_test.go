@@ -47,8 +47,8 @@ func TestListBooks(t *testing.T) {
 		lib  *store.MemoryLibrary
 		want string
 	}{
-		{"hai sách theo thứ tự id", sampleLibrary(), `[{"id":1,"isbn":"9786041000001","title":"Dế Mèn phiêu lưu ký","author":"Tô Hoài","year":1941,"copies":2,"available":2},` +
-			`{"id":2,"isbn":"9786041000003","title":"Số Đỏ","author":"Vũ Trọng Phụng","year":1936,"copies":3,"available":0}]`},
+		{"hai sách theo thứ tự id", sampleLibrary(), `[{"id":1,"isbn":"9786041000001","title":"Dế Mèn phiêu lưu ký","author":"Tô Hoài","year":1941,"genre":"fiction","copies":2,"available":2},` +
+			`{"id":2,"isbn":"9786041000003","title":"Số Đỏ","author":"Vũ Trọng Phụng","year":1936,"genre":"fiction","copies":3,"available":0}]`},
 		{"kho rỗng là mảng rỗng, không phải null", store.NewMemoryLibrary(), "[]"},
 	}
 	for _, tc := range cases {
@@ -69,7 +69,7 @@ func TestBooksOverNetwork(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer resp.Body.Close()
-	var b bookJSON
+	var b catalog.Book
 	if err := json.NewDecoder(resp.Body).Decode(&b); err != nil {
 		t.Fatal(err)
 	}

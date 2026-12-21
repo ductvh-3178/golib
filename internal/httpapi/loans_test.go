@@ -30,7 +30,7 @@ func TestCreateLoanForKeyOwner(t *testing.T) {
 			t.Errorf("BorrowedAt %v DueAt %v, want now and %v", loan.BorrowedAt, loan.DueAt, want)
 		}
 	}
-	if book := decodeBody[bookJSON](t, request(t, h, "GET", "/books/1", "")); book.Available != 0 {
+	if book := decodeBody[catalog.Book](t, request(t, h, "GET", "/books/1", "")); book.Available != 0 {
 		t.Errorf("book 1 available = %d after two loans, want 0", book.Available)
 	}
 }
