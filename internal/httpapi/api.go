@@ -44,17 +44,24 @@ func (a *API) Routes() *http.ServeMux {
 	mux.HandleFunc("GET /books/{id}", a.getBook)
 	mux.HandleFunc("POST /books", a.createBook)
 	mux.HandleFunc("POST /loans", a.createLoan)
+	mux.HandleFunc("GET /debug/panic", func(http.ResponseWriter, *http.Request) { panic("boom") })
 	return mux
 }
 
-// Handler is Routes behind cross-origin protection, so a browser on another
-// site cannot send non-safe requests. GET, HEAD and OPTIONS always pass.
+// Handler is Routes with every request logged, panics turned into 500 and
+// cross-origin protection.
 func (a *API) Handler() http.Handler {
+	return Chain(a.Routes(), a.logging, a.recoverer, crossOriginProtection)
+}
+
+// crossOriginProtection stops a browser on another site from sending non-safe
+// requests. GET, HEAD and OPTIONS always pass.
+func crossOriginProtection(next http.Handler) http.Handler {
 	cop := http.NewCrossOriginProtection()
 	if err := cop.AddTrustedOrigin(TrustedAdminOrigin); err != nil {
 		panic(err)
 	}
-	return cop.Handler(a.Routes())
+	return cop.Handler(next)
 }
 
 func (a *API) health(w http.ResponseWriter, r *http.Request) {
