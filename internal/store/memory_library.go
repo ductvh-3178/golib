@@ -56,6 +56,21 @@ func (l *MemoryLibrary) CreateBook(_ context.Context, b catalog.Book) (catalog.B
 	return b, nil
 }
 
+// DeleteBook removes a book none of whose copies is on loan.
+func (l *MemoryLibrary) DeleteBook(_ context.Context, id int) error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	b, ok := l.books.Get(id)
+	if !ok {
+		return catalog.ErrNotFound
+	}
+	if b.Available < b.Copies {
+		return catalog.ErrBookOnLoan
+	}
+	l.books.Delete(id)
+	return nil
+}
+
 // Borrow lends one copy of the book to the member, due 14 days from now.
 func (l *MemoryLibrary) Borrow(_ context.Context, bookID, memberID int) (catalog.Loan, error) {
 	l.mu.Lock()

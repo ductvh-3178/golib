@@ -72,3 +72,29 @@ func TestMemoryLibraryConcurrentBorrowLendsEachCopyOnce(t *testing.T) {
 		t.Errorf("lent %d copies, %d left; want %d lent, 0 left", lent.Load(), b.Available, copies)
 	}
 }
+
+func TestMemoryLibraryDeleteBook(t *testing.T) {
+	ctx := t.Context()
+	l := NewMemoryLibrary(
+		catalog.Book{Title: "A", Copies: 1, Available: 1},
+		catalog.Book{Title: "B", Copies: 2, Available: 2},
+	)
+	if _, err := l.Borrow(ctx, 2, 1); err != nil {
+		t.Fatal(err)
+	}
+	if err := l.DeleteBook(ctx, 2); !errors.Is(err, catalog.ErrBookOnLoan) {
+		t.Errorf("delete of a book on loan err = %v, want ErrBookOnLoan", err)
+	}
+	if err := l.DeleteBook(ctx, 1); err != nil {
+		t.Errorf("DeleteBook(1) = %v", err)
+	}
+	if _, err := l.GetBook(ctx, 1); !errors.Is(err, catalog.ErrNotFound) {
+		t.Errorf("deleted book still there: %v", err)
+	}
+	if err := l.DeleteBook(ctx, 1); !errors.Is(err, catalog.ErrNotFound) {
+		t.Errorf("second delete err = %v, want ErrNotFound", err)
+	}
+	if b, err := l.CreateBook(ctx, catalog.Book{ISBN: "9780000000009"}); err != nil || b.ID != 3 {
+		t.Errorf("CreateBook after a delete = %+v, %v; want ID 3, never reusing 1", b, err)
+	}
+}

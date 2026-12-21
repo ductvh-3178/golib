@@ -79,6 +79,8 @@ func TestStoreFailureIsHidden(t *testing.T) {
 		{"GET", "/books/1", ""},
 		{"POST", "/books", `{"isbn":"9780000000001"}`},
 		{"POST", "/loans", `{"book_id":1}`},
+		{"GET", "/admin/stats", ""},
+		{"DELETE", "/admin/books/1", ""},
 	} {
 		rec := request(t, h, r.method, r.target, r.body, APIKeyHeader, "k-alice")
 		if rec.Code != 500 || strings.TrimSpace(rec.Body.String()) != `{"error":"internal error"}` {
@@ -86,3 +88,4 @@ func TestStoreFailureIsHidden(t *testing.T) {
 		}
 	}
 }
+func (s failingStore) DeleteBook(context.Context, int) error { return s.err }

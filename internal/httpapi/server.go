@@ -46,3 +46,25 @@ func Run(ctx context.Context, srv *http.Server) error {
 	}
 	return nil
 }
+
+// RunAll runs every server as Run does and returns once all have stopped.
+// If one fails, the others are shut down too.
+func RunAll(ctx context.Context, servers ...*http.Server) error {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	errs := make(chan error, len(servers))
+	for _, srv := range servers {
+		go func() {
+			err := Run(ctx, srv)
+			if err != nil {
+				cancel()
+			}
+			errs <- err
+		}()
+	}
+	var all []error
+	for range servers {
+		all = append(all, <-errs)
+	}
+	return errors.Join(all...)
+}

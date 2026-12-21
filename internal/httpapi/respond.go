@@ -43,6 +43,8 @@ func (a *API) writeStoreError(w http.ResponseWriter, r *http.Request, err error)
 		writeError(w, http.StatusConflict, "no copies available")
 	case errors.Is(err, catalog.ErrLimitReached):
 		writeError(w, http.StatusConflict, "loan limit reached")
+	case errors.Is(err, catalog.ErrBookOnLoan):
+		writeError(w, http.StatusConflict, "book has copies on loan")
 	default:
 		a.logger.Error("store", "method", r.Method, "path", r.URL.Path, "err", err)
 		writeError(w, http.StatusInternalServerError, "internal error")

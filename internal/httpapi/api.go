@@ -14,13 +14,15 @@ import (
 const TrustedAdminOrigin = "https://admin.golib.example"
 
 // Store is what the API needs from storage. It reports a missing book as
-// catalog.ErrNotFound, a taken ISBN as catalog.ErrDuplicateISBN and a refused
-// loan as catalog.ErrNoCopies or catalog.ErrLimitReached.
+// catalog.ErrNotFound, a taken ISBN as catalog.ErrDuplicateISBN, a refused
+// loan as catalog.ErrNoCopies or catalog.ErrLimitReached and a book that
+// cannot be deleted yet as catalog.ErrBookOnLoan.
 type Store interface {
 	ListBooks(ctx context.Context) ([]catalog.Book, error)
 	GetBook(ctx context.Context, id int) (catalog.Book, error)
 	CreateBook(ctx context.Context, b catalog.Book) (catalog.Book, error)
 	Borrow(ctx context.Context, bookID, memberID int) (catalog.Loan, error)
+	DeleteBook(ctx context.Context, id int) error
 }
 
 type API struct {
@@ -45,7 +47,8 @@ func NewAPI(s Store, logger *slog.Logger, keys map[string]int) *API {
 	return &API{store: s, logger: logger, keys: digests}
 }
 
-// Routes registers every endpoint; adding a book or a loan needs an API key.
+// Routes registers every endpoint; adding a book or a loan and everything
+// under /admin/ needs an API key.
 // Method patterns make the mux answer other methods with 405 and an Allow
 // header, and unknown paths with 404.
 func (a *API) Routes() *http.ServeMux {
@@ -55,14 +58,23 @@ func (a *API) Routes() *http.ServeMux {
 	mux.HandleFunc("GET /books/{id}", a.getBook)
 	mux.Handle("POST /books", a.requireKey(http.HandlerFunc(a.createBook)))
 	mux.Handle("POST /loans", a.requireKey(http.HandlerFunc(a.createLoan)))
-	mux.HandleFunc("GET /debug/panic", func(http.ResponseWriter, *http.Request) { panic("boom") })
+	mux.HandleFunc("GET /debug/panic", debugPanic)
+	mux.Handle("/admin/", http.StripPrefix("/admin", a.requireKey(a.adminRoutes())))
 	return mux
 }
 
 // Handler is Routes with every request logged, panics turned into 500 and
 // cross-origin protection.
-func (a *API) Handler() http.Handler {
-	return Chain(a.Routes(), a.logging, a.recoverer, crossOriginProtection)
+func (a *API) Handler() http.Handler { return a.withMiddleware(a.Routes()) }
+
+// AdminHandler serves the admin routes at the root, behind the API key and
+// the same middleware, for a server of their own.
+func (a *API) AdminHandler() http.Handler {
+	return a.withMiddleware(a.requireKey(a.adminRoutes()))
+}
+
+func (a *API) withMiddleware(routes http.Handler) http.Handler {
+	return Chain(routes, a.logging, a.recoverer, crossOriginProtection)
 }
 
 // crossOriginProtection stops a browser on another site from sending non-safe
@@ -74,6 +86,8 @@ func crossOriginProtection(next http.Handler) http.Handler {
 	}
 	return cop.Handler(next)
 }
+
+func debugPanic(http.ResponseWriter, *http.Request) { panic("boom") }
 
 func (a *API) health(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})

@@ -39,6 +39,15 @@ func (s *MemoryStore) Update(b catalog.Book) bool {
 	return true
 }
 
+// Delete removes the book and reports whether it was there.
+func (s *MemoryStore) Delete(id int) bool {
+	if _, ok := s.books[id]; !ok {
+		return false
+	}
+	delete(s.books, id)
+	return true
+}
+
 func (s *MemoryStore) List() []catalog.Book {
 	return slices.SortedFunc(maps.Values(s.books), func(a, b catalog.Book) int {
 		return cmp.Compare(a.ID, b.ID)

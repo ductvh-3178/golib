@@ -43,10 +43,19 @@ func (a *API) listBooks(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
-func (a *API) getBook(w http.ResponseWriter, r *http.Request) {
+// pathID reads the {id} wildcard, answering 400 when it is not a positive integer.
+func pathID(w http.ResponseWriter, r *http.Request) (int, bool) {
 	id, err := strconv.Atoi(r.PathValue("id"))
 	if err != nil || id < 1 {
 		writeError(w, http.StatusBadRequest, "id must be a positive integer")
+		return 0, false
+	}
+	return id, true
+}
+
+func (a *API) getBook(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
 		return
 	}
 	b, err := a.store.GetBook(r.Context(), id)

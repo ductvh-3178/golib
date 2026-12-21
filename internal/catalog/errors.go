@@ -11,6 +11,7 @@ var (
 	ErrLimitReached  = fmt.Errorf("loan limit of %d books reached", MaxLoans)
 	ErrNotBorrowed   = errors.New("book not borrowed by this member")
 	ErrDuplicateISBN = errors.New("duplicate ISBN")
+	ErrBookOnLoan    = errors.New("book has copies on loan")
 )
 
 type LoanError struct {

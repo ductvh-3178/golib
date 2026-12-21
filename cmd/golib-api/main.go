@@ -1,4 +1,5 @@
-// Command golib-api serves an in-memory GoLib catalog and its loans over HTTP.
+// Command golib-api serves an in-memory GoLib catalog and its loans over HTTP,
+// with the admin routes also on a loopback-only port of their own.
 package main
 
 import (
@@ -15,7 +16,8 @@ import (
 )
 
 func main() {
-	addr := flag.String("addr", "localhost:8080", "địa chỉ lắng nghe")
+	addr := flag.String("addr", "localhost:8080", "địa chỉ lắng nghe của API public")
+	adminAddr := flag.String("admin-addr", "127.0.0.1:9090", "địa chỉ lắng nghe của API quản trị, chỉ nên là loopback")
 	flag.Parse()
 	logger := slog.New(slog.NewTextHandler(os.Stderr, nil))
 	slog.SetDefault(logger)
@@ -33,9 +35,10 @@ func main() {
 	}
 	books := seedBooks()
 	api := httpapi.NewAPI(store.NewMemoryLibrary(books...), logger, keys)
-	srv := httpapi.NewServer(*addr, api.Handler())
-	logger.Info("golib-api đang chạy", "addr", *addr, "books", len(books))
-	if err := httpapi.Run(ctx, srv); err != nil {
+	public := httpapi.NewServer(*addr, api.Handler())
+	admin := httpapi.NewServer(*adminAddr, api.AdminHandler())
+	logger.Info("golib-api đang chạy", "addr", *addr, "admin_addr", *adminAddr, "books", len(books))
+	if err := httpapi.RunAll(ctx, public, admin); err != nil {
 		logger.Error("server dừng vì lỗi", "err", err)
 		os.Exit(1)
 	}

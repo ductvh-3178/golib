@@ -2,9 +2,12 @@ package httpapi
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net"
 	"net/http"
+	"runtime"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -87,5 +90,62 @@ func TestRunReportsListenError(t *testing.T) {
 	defer ln.Close()
 	if err := Run(t.Context(), NewServer(ln.Addr().String(), http.NotFoundHandler())); err == nil {
 		t.Error("Run on a busy port returned nil")
+	}
+}
+
+func TestRunAllStopsEveryServerWhenOneFails(t *testing.T) {
+	busy, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer busy.Close()
+	done := make(chan error, 1)
+	go func() {
+		done <- RunAll(t.Context(), NewServer(freeAddr(t), http.NotFoundHandler()), NewServer(busy.Addr().String(), http.NotFoundHandler()))
+	}()
+	select {
+	case err := <-done:
+		if !errors.Is(err, syscall.EADDRINUSE) {
+			t.Errorf("RunAll = %v, want the bind error", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("RunAll kept the healthy server running after the other failed")
+	}
+}
+
+func waitListening(t *testing.T, addr string) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		conn, err := net.Dial("tcp", addr)
+		if err == nil {
+			conn.Close()
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("%s never started listening: %v", addr, err)
+		}
+		runtime.Gosched()
+	}
+}
+
+func TestRunAllShutsDownOnCancel(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	addrs := []string{freeAddr(t), freeAddr(t)}
+	done := make(chan error, 1)
+	go func() {
+		done <- RunAll(ctx, NewServer(addrs[0], http.NotFoundHandler()), NewServer(addrs[1], http.NotFoundHandler()))
+	}()
+	for _, addr := range addrs {
+		waitListening(t, addr)
+	}
+	cancel()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Errorf("RunAll = %v, want nil after cancel", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("RunAll did not return after cancel")
 	}
 }
