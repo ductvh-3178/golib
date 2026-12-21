@@ -13,7 +13,7 @@ import (
 
 func TestHealthCtx(t *testing.T) {
 	t.Run("server thật trả ok", func(t *testing.T) {
-		srv := httptest.NewServer(NewHandler(sampleStore(), nil))
+		srv := httptest.NewServer(NewAPI(sampleLibrary(), nil).Handler())
 		defer srv.Close()
 		if err := apiclient.Health(t.Context(), apiclient.NewClient(), srv.URL); err != nil {
 			t.Errorf("Health = %v", err)

@@ -1,0 +1,74 @@
+package store
+
+import (
+	"errors"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/ductvh-3178/golib/internal/catalog"
+)
+
+func TestMemoryLibraryBooks(t *testing.T) {
+	ctx := t.Context()
+	l := NewMemoryLibrary(catalog.Book{ISBN: "9780000000001", Title: "A", Copies: 1, Available: 1})
+
+	if _, err := l.GetBook(ctx, 2); !errors.Is(err, catalog.ErrNotFound) {
+		t.Errorf("GetBook(2) err = %v, want ErrNotFound", err)
+	}
+	b, err := l.CreateBook(ctx, catalog.Book{ID: 99, ISBN: "9780000000002", Title: "B", Copies: 1, Available: 1})
+	if err != nil || b.ID != 2 {
+		t.Fatalf("CreateBook = %+v, %v; want ID 2 whatever ID was given", b, err)
+	}
+	if got, err := l.GetBook(ctx, 2); err != nil || got != b {
+		t.Errorf("GetBook(2) = %+v, %v; want %+v", got, err, b)
+	}
+	if _, err := l.CreateBook(ctx, catalog.Book{ISBN: "9780000000001"}); !errors.Is(err, catalog.ErrDuplicateISBN) {
+		t.Errorf("CreateBook with a taken ISBN err = %v, want ErrDuplicateISBN", err)
+	}
+	if books, _ := l.ListBooks(ctx); len(books) != 2 || books[0].Title != "A" || books[1].Title != "B" {
+		t.Errorf("ListBooks = %+v", books)
+	}
+}
+
+func TestMemoryLibraryBorrow(t *testing.T) {
+	ctx := t.Context()
+	at := time.Date(2026, 12, 21, 9, 0, 0, 0, catalog.VN)
+	l := NewMemoryLibrary(catalog.Book{Title: "A", Copies: 1, Available: 1})
+	l.now = func() time.Time { return at }
+
+	loan, err := l.Borrow(ctx, 1, 5)
+	if err != nil || loan.BookID != 1 || loan.MemberID != 5 || !loan.BorrowedAt.Equal(at) || !loan.DueAt.Equal(catalog.DueDate(at)) {
+		t.Fatalf("Borrow = %+v, %v", loan, err)
+	}
+	if b, _ := l.GetBook(ctx, 1); b.Available != 0 {
+		t.Errorf("available = %d after the loan, want 0", b.Available)
+	}
+	if _, err := l.Borrow(ctx, 1, 6); !errors.Is(err, catalog.ErrNoCopies) {
+		t.Errorf("borrow of a book with no copy left err = %v, want ErrNoCopies", err)
+	}
+	if _, err := l.Borrow(ctx, 9, 5); !errors.Is(err, catalog.ErrNotFound) {
+		t.Errorf("borrow of a missing book err = %v, want ErrNotFound", err)
+	}
+}
+
+func TestMemoryLibraryConcurrentBorrowLendsEachCopyOnce(t *testing.T) {
+	const copies, members = 5, 40
+	l := NewMemoryLibrary(catalog.Book{Title: "A", Copies: copies, Available: copies})
+	var lent atomic.Int32
+	var wg sync.WaitGroup
+	for m := 1; m <= members; m++ {
+		wg.Go(func() {
+			if _, err := l.Borrow(t.Context(), 1, m); err == nil {
+				lent.Add(1)
+			} else if !errors.Is(err, catalog.ErrNoCopies) {
+				t.Errorf("member %d: %v", m, err)
+			}
+		})
+	}
+	wg.Wait()
+	if b, _ := l.GetBook(t.Context(), 1); lent.Load() != copies || b.Available != 0 {
+		t.Errorf("lent %d copies, %d left; want %d lent, 0 left", lent.Load(), b.Available, copies)
+	}
+}

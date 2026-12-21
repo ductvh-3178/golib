@@ -1,4 +1,4 @@
-// Command golib-api serves the catalog in data/books.csv over HTTP.
+// Command golib-api serves an in-memory GoLib catalog and its loans over HTTP.
 package main
 
 import (
@@ -9,29 +9,16 @@ import (
 	"os/signal"
 	"syscall"
 
+	"github.com/ductvh-3178/golib/internal/catalog"
 	"github.com/ductvh-3178/golib/internal/httpapi"
 	"github.com/ductvh-3178/golib/internal/store"
 )
 
 func main() {
 	addr := flag.String("addr", "localhost:8080", "địa chỉ lắng nghe")
-	dataFile := flag.String("data", "data/books.csv", "file catalog CSV")
 	flag.Parse()
-	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stderr, nil)))
-
-	books, err := store.LoadFile(*dataFile)
-	if err != nil {
-		slog.Error("nạp catalog", "err", err)
-		os.Exit(1)
-	}
-	st := store.NewSharedStore(books)
-	reload := func() (int, error) {
-		n, err := st.ReloadFrom(*dataFile)
-		if err == nil {
-			slog.Info("đã nạp lại catalog", "books", n)
-		}
-		return n, err
-	}
+	logger := slog.New(slog.NewTextHandler(os.Stderr, nil))
+	slog.SetDefault(logger)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -39,11 +26,21 @@ func main() {
 		<-ctx.Done()
 		stop()
 	}()
-	srv := httpapi.NewServer(*addr, httpapi.NewHandler(st, reload))
-	slog.Info("golib-api đang chạy", "addr", *addr, "books", len(books))
+	books := seedBooks()
+	api := httpapi.NewAPI(store.NewMemoryLibrary(books...), logger)
+	srv := httpapi.NewServer(*addr, api.Handler())
+	logger.Info("golib-api đang chạy", "addr", *addr, "books", len(books))
 	if err := httpapi.Run(ctx, srv); err != nil {
-		slog.Error("server dừng vì lỗi", "err", err)
+		logger.Error("server dừng vì lỗi", "err", err)
 		os.Exit(1)
 	}
-	slog.Info("đã tắt êm")
+	logger.Info("đã tắt êm")
+}
+
+func seedBooks() []catalog.Book {
+	return []catalog.Book{
+		{ISBN: "9786041000001", Title: "Dế Mèn phiêu lưu ký", Author: "Tô Hoài", Year: 1941, Genre: catalog.Fiction, Copies: 2, Available: 2},
+		{ISBN: "9786041000002", Title: "Vũ trụ", Author: "Carl Sagan", Year: 1980, Genre: catalog.Science, Copies: 1, Available: 1},
+		{ISBN: "9786041000003", Title: "Số Đỏ", Author: "Vũ Trọng Phụng", Year: 1936, Genre: catalog.Fiction, Copies: 3, Available: 3},
+	}
 }

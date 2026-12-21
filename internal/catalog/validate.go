@@ -14,7 +14,7 @@ func (e *ValidationError) Error() string { return e.Field + ": " + e.Msg }
 
 func (b Book) Validate() error {
 	var errs []error
-	if !isISBN13(b.ISBN) {
+	if !IsISBN13(b.ISBN) {
 		errs = append(errs, &ValidationError{"ISBN", "must have 13 digits"})
 	}
 	if strings.TrimSpace(b.Title) == "" {
@@ -29,7 +29,8 @@ func (b Book) Validate() error {
 	return errors.Join(errs...)
 }
 
-func isISBN13(s string) bool {
+// IsISBN13 reports whether s is exactly 13 ASCII digits.
+func IsISBN13(s string) bool {
 	if len(s) != 13 {
 		return false
 	}
