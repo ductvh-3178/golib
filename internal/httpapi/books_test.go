@@ -35,7 +35,7 @@ func TestCreateBook(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			lib := sampleLibrary()
-			rec := request(t, NewAPI(lib, nil).Routes(), "POST", "/books", tc.body)
+			rec := request(t, NewAPI(lib, nil, testKeys).Routes(), "POST", "/books", tc.body, APIKeyHeader, "k-alice")
 			if rec.Code != tc.wantStatus || strings.TrimSpace(rec.Body.String()) != tc.wantBody {
 				t.Errorf("got %d %s, want %d %s", rec.Code, rec.Body, tc.wantStatus, tc.wantBody)
 			}
@@ -51,8 +51,8 @@ func TestCreateBook(t *testing.T) {
 }
 
 func TestCreatedBookIsReadableAtLocation(t *testing.T) {
-	h := NewAPI(sampleLibrary(), nil).Routes()
-	created := request(t, h, "POST", "/books", `{"isbn":"9780000000001","title":"Tắt đèn"}`)
+	h := NewAPI(sampleLibrary(), nil, testKeys).Routes()
+	created := request(t, h, "POST", "/books", `{"isbn":"9780000000001","title":"Tắt đèn"}`, APIKeyHeader, "k-alice")
 	got := request(t, h, "GET", created.Header().Get("Location"), "")
 	if got.Code != 200 || got.Body.String() != created.Body.String() {
 		t.Errorf("GET %s = %d %s, want the created book %s", created.Header().Get("Location"), got.Code, got.Body, created.Body)
@@ -73,14 +73,14 @@ func (s failingStore) Borrow(context.Context, int, int) (catalog.Loan, error) {
 }
 
 func TestStoreFailureIsHidden(t *testing.T) {
-	h := NewAPI(failingStore{errors.New("dial tcp 10.0.0.5:5432: connection refused")}, nil).Routes()
+	h := NewAPI(failingStore{errors.New("dial tcp 10.0.0.5:5432: connection refused")}, nil, testKeys).Routes()
 	for _, r := range []struct{ method, target, body string }{
 		{"GET", "/books", ""},
 		{"GET", "/books/1", ""},
 		{"POST", "/books", `{"isbn":"9780000000001"}`},
-		{"POST", "/loans", `{"book_id":1,"member_id":1}`},
+		{"POST", "/loans", `{"book_id":1}`},
 	} {
-		rec := request(t, h, r.method, r.target, r.body)
+		rec := request(t, h, r.method, r.target, r.body, APIKeyHeader, "k-alice")
 		if rec.Code != 500 || strings.TrimSpace(rec.Body.String()) != `{"error":"internal error"}` {
 			t.Errorf("%s %s = %d %s, want 500 internal error", r.method, r.target, rec.Code, rec.Body)
 		}

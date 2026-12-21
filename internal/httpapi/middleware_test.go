@@ -64,7 +64,7 @@ func TestStatusRecorder(t *testing.T) {
 
 func TestLoggingWritesOneLinePerRequest(t *testing.T) {
 	logger, buf := bufferLogger()
-	h := NewAPI(sampleLibrary(), logger).Handler()
+	h := NewAPI(sampleLibrary(), logger, testKeys).Handler()
 	for _, r := range [][2]string{{"GET", "/books/1"}, {"GET", "/books/99"}, {"DELETE", "/books/1"}, {"GET", "/health"}} {
 		request(t, h, r[0], r[1], "")
 	}
@@ -87,7 +87,7 @@ func TestLoggingWritesOneLinePerRequest(t *testing.T) {
 
 func TestRecovererAnswers500AndKeepsServing(t *testing.T) {
 	logger, buf := bufferLogger()
-	srv := httptest.NewServer(NewAPI(sampleLibrary(), logger).Handler())
+	srv := httptest.NewServer(NewAPI(sampleLibrary(), logger, testKeys).Handler())
 	defer srv.Close()
 
 	resp, err := srv.Client().Get(srv.URL + "/debug/panic")
@@ -136,7 +136,7 @@ func TestRecovererPanicsAgain(t *testing.T) {
 					t.Errorf("body = %q, a 500 was written after the response started", rec.Body)
 				}
 			}()
-			NewAPI(nil, logger).recoverer(tc.handler).ServeHTTP(rec, httptest.NewRequest("GET", "/", nil))
+			NewAPI(nil, logger, testKeys).recoverer(tc.handler).ServeHTTP(rec, httptest.NewRequest("GET", "/", nil))
 		})
 	}
 }

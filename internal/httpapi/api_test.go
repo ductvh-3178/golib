@@ -11,6 +11,8 @@ import (
 	"github.com/ductvh-3178/golib/internal/store"
 )
 
+var testKeys = map[string]int{"k-alice": 1, "k-bob": 2}
+
 func sampleLibrary() *store.MemoryLibrary {
 	return store.NewMemoryLibrary(
 		catalog.Book{ISBN: "9786041000001", Title: "Dế Mèn phiêu lưu ký", Author: "Tô Hoài", Year: 1941, Copies: 2, Available: 2},
@@ -62,7 +64,7 @@ func TestRoutes(t *testing.T) {
 		{"GET", "/authors", 404, "", ""},
 		{"GET", "/books/1/extra", 404, "", ""},
 	}
-	h := NewAPI(sampleLibrary(), nil).Routes()
+	h := NewAPI(sampleLibrary(), nil, testKeys).Routes()
 	for _, tc := range cases {
 		t.Run(tc.method+" "+tc.target, func(t *testing.T) {
 			rec := request(t, h, tc.method, tc.target, "")
@@ -96,7 +98,7 @@ func TestListBooks(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			rec := request(t, NewAPI(tc.lib, nil).Routes(), "GET", "/books", "")
+			rec := request(t, NewAPI(tc.lib, nil, testKeys).Routes(), "GET", "/books", "")
 			if rec.Code != 200 || strings.TrimSpace(rec.Body.String()) != tc.want {
 				t.Errorf("GET /books = %d %s, want 200 %s", rec.Code, rec.Body, tc.want)
 			}
@@ -105,7 +107,7 @@ func TestListBooks(t *testing.T) {
 }
 
 func TestBooksOverNetwork(t *testing.T) {
-	srv := httptest.NewServer(NewAPI(sampleLibrary(), nil).Handler())
+	srv := httptest.NewServer(NewAPI(sampleLibrary(), nil, testKeys).Handler())
 	defer srv.Close()
 	resp, err := srv.Client().Get(srv.URL + "/books/1")
 	if err != nil {
@@ -119,4 +121,12 @@ func TestBooksOverNetwork(t *testing.T) {
 	if resp.StatusCode != 200 || b.Title != "Dế Mèn phiêu lưu ký" {
 		t.Errorf("GET /books/1 = %s %+v", resp.Status, b)
 	}
+}
+
+func store3Copies() *store.MemoryLibrary {
+	return store.NewMemoryLibrary(
+		catalog.Book{ISBN: "9780000000011", Title: "A", Copies: 3, Available: 3},
+		catalog.Book{ISBN: "9780000000012", Title: "B", Copies: 3, Available: 3},
+		catalog.Book{ISBN: "9780000000013", Title: "C", Copies: 3, Available: 3},
+	)
 }

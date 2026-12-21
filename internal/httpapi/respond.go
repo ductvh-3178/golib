@@ -39,6 +39,10 @@ func (a *API) writeStoreError(w http.ResponseWriter, r *http.Request, err error)
 		writeError(w, http.StatusNotFound, "book not found")
 	case errors.Is(err, catalog.ErrDuplicateISBN):
 		writeError(w, http.StatusConflict, "isbn already exists")
+	case errors.Is(err, catalog.ErrNoCopies):
+		writeError(w, http.StatusConflict, "no copies available")
+	case errors.Is(err, catalog.ErrLimitReached):
+		writeError(w, http.StatusConflict, "loan limit reached")
 	default:
 		a.logger.Error("store", "method", r.Method, "path", r.URL.Path, "err", err)
 		writeError(w, http.StatusInternalServerError, "internal error")

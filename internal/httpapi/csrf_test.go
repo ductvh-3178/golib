@@ -25,18 +25,18 @@ func TestCSRF(t *testing.T) {
 		{"POST /loans cross-site bị chặn", "POST", "/loans", "cross-site", "", http.StatusForbidden},
 		{"GET cross-site vẫn đọc được", "GET", "/books", "cross-site", "https://evil.example", http.StatusOK},
 	}
-	bodies := map[string]string{"/books": `{"isbn":"9780000000001"}`, "/loans": `{"book_id":1,"member_id":1}`}
+	bodies := map[string]string{"/books": `{"isbn":"9780000000001"}`, "/loans": `{"book_id":1}`}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			lib := sampleLibrary()
-			var headers []string
+			headers := []string{APIKeyHeader, "k-alice"}
 			if tc.fetchSite != "" {
 				headers = append(headers, "Sec-Fetch-Site", tc.fetchSite)
 			}
 			if tc.origin != "" {
 				headers = append(headers, "Origin", tc.origin)
 			}
-			rec := request(t, NewAPI(lib, nil).Handler(), tc.method, tc.path, bodies[tc.path], headers...)
+			rec := request(t, NewAPI(lib, nil, testKeys).Handler(), tc.method, tc.path, bodies[tc.path], headers...)
 			t.Logf("%s %s Sec-Fetch-Site=%q Origin=%q → %d", tc.method, tc.path, tc.fetchSite, tc.origin, rec.Code)
 			if rec.Code != tc.wantStatus {
 				t.Errorf("status = %d, want %d", rec.Code, tc.wantStatus)

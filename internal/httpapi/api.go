@@ -3,6 +3,7 @@ package httpapi
 
 import (
 	"context"
+	"crypto/sha256"
 	"log/slog"
 	"net/http"
 
@@ -25,25 +26,35 @@ type Store interface {
 type API struct {
 	store  Store
 	logger *slog.Logger
+	keys   map[[sha256.Size]byte]int
 }
 
-// NewAPI serves s. A nil logger means slog.Default().
-func NewAPI(s Store, logger *slog.Logger) *API {
+// NewAPI serves s. keys maps each API key to the member it identifies; an
+// empty key or a member ID below 1 is ignored, and with no keys every route
+// that needs one answers 401. A nil logger means slog.Default().
+func NewAPI(s Store, logger *slog.Logger, keys map[string]int) *API {
 	if logger == nil {
 		logger = slog.Default()
 	}
-	return &API{store: s, logger: logger}
+	digests := make(map[[sha256.Size]byte]int, len(keys))
+	for key, member := range keys {
+		if key != "" && member >= 1 {
+			digests[sha256.Sum256([]byte(key))] = member
+		}
+	}
+	return &API{store: s, logger: logger, keys: digests}
 }
 
-// Routes registers every endpoint. Method patterns make the mux answer other
-// methods with 405 and an Allow header, and unknown paths with 404.
+// Routes registers every endpoint; adding a book or a loan needs an API key.
+// Method patterns make the mux answer other methods with 405 and an Allow
+// header, and unknown paths with 404.
 func (a *API) Routes() *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", a.health)
 	mux.HandleFunc("GET /books", a.listBooks)
 	mux.HandleFunc("GET /books/{id}", a.getBook)
-	mux.HandleFunc("POST /books", a.createBook)
-	mux.HandleFunc("POST /loans", a.createLoan)
+	mux.Handle("POST /books", a.requireKey(http.HandlerFunc(a.createBook)))
+	mux.Handle("POST /loans", a.requireKey(http.HandlerFunc(a.createLoan)))
 	mux.HandleFunc("GET /debug/panic", func(http.ResponseWriter, *http.Request) { panic("boom") })
 	return mux
 }

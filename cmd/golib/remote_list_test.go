@@ -11,7 +11,7 @@ import (
 )
 
 func TestRemoteList(t *testing.T) {
-	srv := httptest.NewServer(httpapi.NewAPI(store.NewMemoryLibrary(defaultBooks()...), nil).Routes())
+	srv := httptest.NewServer(httpapi.NewAPI(store.NewMemoryLibrary(defaultBooks()...), nil, nil).Routes())
 	defer srv.Close()
 
 	var out, errOut strings.Builder
@@ -28,7 +28,7 @@ func TestRemoteList(t *testing.T) {
 }
 
 func TestRemoteListServerDown(t *testing.T) {
-	srv := httptest.NewServer(httpapi.NewAPI(store.NewMemoryLibrary(), nil).Routes())
+	srv := httptest.NewServer(httpapi.NewAPI(store.NewMemoryLibrary(), nil, nil).Routes())
 	srv.Close()
 
 	var out, errOut strings.Builder

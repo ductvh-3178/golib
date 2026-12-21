@@ -26,8 +26,13 @@ func main() {
 		<-ctx.Done()
 		stop()
 	}()
+	keys, err := apiKeys(logger)
+	if err != nil {
+		logger.Error("đọc "+keysEnv, "err", err)
+		os.Exit(1)
+	}
 	books := seedBooks()
-	api := httpapi.NewAPI(store.NewMemoryLibrary(books...), logger)
+	api := httpapi.NewAPI(store.NewMemoryLibrary(books...), logger, keys)
 	srv := httpapi.NewServer(*addr, api.Handler())
 	logger.Info("golib-api đang chạy", "addr", *addr, "books", len(books))
 	if err := httpapi.Run(ctx, srv); err != nil {
@@ -35,6 +40,19 @@ func main() {
 		os.Exit(1)
 	}
 	logger.Info("đã tắt êm")
+}
+
+const keysEnv = "GOLIB_API_KEYS"
+
+// apiKeys reads key=memberID pairs from GOLIB_API_KEYS. Without the variable
+// it falls back to the exercise's sample keys, which anyone can read here.
+func apiKeys(logger *slog.Logger) (map[string]int, error) {
+	s, ok := os.LookupEnv(keysEnv)
+	if !ok {
+		logger.Warn(keysEnv + " chưa đặt, dùng hai khoá mẫu của bài tập")
+		return map[string]int{"k-alice": 1, "k-bob": 2}, nil
+	}
+	return httpapi.ParseAPIKeys(s)
 }
 
 func seedBooks() []catalog.Book {
