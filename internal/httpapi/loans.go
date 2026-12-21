@@ -14,7 +14,7 @@ func (a *API) createLoan(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in newLoanJSON
-	if err := decodeJSON(w, r, &in); err != nil {
+	if err := a.decode(w, r, &in); err != nil {
 		writeRequestError(w, err)
 		return
 	}

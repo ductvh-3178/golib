@@ -57,7 +57,7 @@ var eventHandlers = map[string]func(data json.RawMessage) (string, error){
 // an unknown type or data that does not fit it.
 func (a *API) handleEvent(w http.ResponseWriter, r *http.Request) {
 	var ev event
-	if err := decodeJSON(w, r, &ev); err != nil {
+	if err := a.decode(w, r, &ev); err != nil {
 		writeRequestError(w, err)
 		return
 	}

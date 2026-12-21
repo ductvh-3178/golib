@@ -31,6 +31,7 @@ type API struct {
 	logger *slog.Logger
 	keys   map[[sha256.Size]byte]int
 	now    func() time.Time
+	decode func(w http.ResponseWriter, r *http.Request, dst any) error
 }
 
 // NewAPI serves s. keys maps each API key to the member it identifies; an
@@ -46,7 +47,7 @@ func NewAPI(s Store, logger *slog.Logger, keys map[string]int) *API {
 			digests[sha256.Sum256([]byte(key))] = member
 		}
 	}
-	return &API{store: s, logger: logger, keys: digests, now: time.Now}
+	return &API{store: s, logger: logger, keys: digests, now: time.Now, decode: decodeJSON}
 }
 
 // Routes registers every endpoint; adding a book or a loan and everything

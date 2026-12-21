@@ -24,8 +24,8 @@ func (e *requestError) Error() string { return e.msg }
 // from a request sent as application/json, rejecting fields dst lacks. Its
 // errors are *requestError, for writeRequestError.
 func decodeJSON(w http.ResponseWriter, r *http.Request, dst any) error {
-	if mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || mediaType != "application/json" {
-		return &requestError{http.StatusUnsupportedMediaType, "Content-Type phải là application/json"}
+	if err := requireJSON(r); err != nil {
+		return err
 	}
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBodyBytes))
 	dec.DisallowUnknownFields()
@@ -41,6 +41,13 @@ func decodeJSON(w http.ResponseWriter, r *http.Request, dst any) error {
 	default:
 		return &requestError{http.StatusBadRequest, "body chỉ được chứa một đối tượng JSON"}
 	}
+}
+
+func requireJSON(r *http.Request) error {
+	if mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || mediaType != "application/json" {
+		return &requestError{http.StatusUnsupportedMediaType, "Content-Type phải là application/json"}
+	}
+	return nil
 }
 
 // badJSON says what is wrong with a body json.Decoder refused.

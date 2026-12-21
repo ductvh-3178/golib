@@ -3,6 +3,8 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -10,15 +12,16 @@ import (
 	"github.com/ductvh-3178/golib/internal/catalog"
 )
 
-func TestCreateBook(t *testing.T) {
-	cases := []struct {
-		name         string
-		body         string
-		contentType  string
-		wantStatus   int
-		wantLocation string
-		wantBody     string
-	}{
+type createBookCase struct {
+	name         string
+	body         string
+	contentType  string
+	wantStatus   int
+	wantLocation string
+	wantBody     string
+}
+
+var createBookCases = []createBookCase{
 		{"hợp lệ", `{"isbn":"9780134190440","title":"Go","copies":1}`, "application/json", 201, "/books/3",
 			`{"id":3,"isbn":"9780134190440","title":"Go","genre":"fiction","copies":1,"available":1}`},
 		{"đủ trường, mọi bản trên kệ", `{"isbn":"9780000000002","title":" Tắt đèn ","author":"Ngô Tất Tố","year":1939,"genre":"fiction","copies":4}`, "application/json; charset=utf-8", 201, "/books/3",
@@ -38,23 +41,49 @@ func TestCreateBook(t *testing.T) {
 		{"ISBN trùng", `{"isbn":"9786041000001","title":"Go","copies":1}`, "application/json", 409, "", `{"error":"isbn already exists"}`},
 		{"body 2 MiB", `{"isbn":"9780134190440","title":"` + strings.Repeat("a", 2<<20) + `","copies":1}`, "application/json", 413, "", `{"error":"body vượt quá 1048576 byte"}`},
 		{"đối tượng thứ hai làm vượt 1 MiB", `{"isbn":"9780134190440","title":"Go","copies":1}` + strings.Repeat(" ", 1<<20), "application/json", 413, "", `{"error":"body vượt quá 1048576 byte"}`},
-	}
-	for _, tc := range cases {
+}
+
+func TestCreateBook(t *testing.T) {
+	for _, tc := range createBookCases {
 		t.Run(tc.name, func(t *testing.T) {
-			lib := sampleLibrary()
-			rec := request(t, NewAPI(lib, nil, testKeys).Routes(), "POST", "/books", tc.body, APIKeyHeader, "k-alice", "Content-Type", tc.contentType)
-			if rec.Code != tc.wantStatus || strings.TrimSpace(rec.Body.String()) != tc.wantBody {
-				t.Errorf("got %d %.300s, want %d %s", rec.Code, rec.Body, tc.wantStatus, tc.wantBody)
-			}
-			if got := rec.Header().Get("Location"); got != tc.wantLocation {
-				t.Errorf("Location = %q, want %q", got, tc.wantLocation)
-			}
-			books, _ := lib.ListBooks(t.Context())
-			if want := map[bool]int{true: 3, false: 2}[tc.wantStatus == 201]; len(books) != want {
-				t.Errorf("store holds %d books, want %d", len(books), want)
+			rec := postBook(t, decodeJSON, tc)
+			if got := strings.TrimSpace(rec.Body.String()); got != tc.wantBody {
+				t.Errorf("body = %.300s, want %s", got, tc.wantBody)
 			}
 		})
 	}
+}
+
+// TestCreateBookWithV2 runs the same table through decodeJSONv2: messages
+// may differ, statuses, Location and the store must not.
+func TestCreateBookWithV2(t *testing.T) {
+	for _, tc := range createBookCases {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := postBook(t, decodeJSONv2, tc)
+			t.Logf("%d %.120s", rec.Code, strings.TrimSpace(rec.Body.String()))
+		})
+	}
+}
+
+// postBook sends tc through an API using decode and checks the status,
+// Location and how many books the store ends up with.
+func postBook(t *testing.T, decode func(http.ResponseWriter, *http.Request, any) error, tc createBookCase) *httptest.ResponseRecorder {
+	t.Helper()
+	lib := sampleLibrary()
+	api := NewAPI(lib, nil, testKeys)
+	api.decode = decode
+	rec := request(t, api.Routes(), "POST", "/books", tc.body, APIKeyHeader, "k-alice", "Content-Type", tc.contentType)
+	if rec.Code != tc.wantStatus {
+		t.Errorf("status = %d (%.200s), want %d", rec.Code, rec.Body, tc.wantStatus)
+	}
+	if got := rec.Header().Get("Location"); got != tc.wantLocation {
+		t.Errorf("Location = %q, want %q", got, tc.wantLocation)
+	}
+	books, _ := lib.ListBooks(t.Context())
+	if want := map[bool]int{true: 3, false: 2}[tc.wantStatus == 201]; len(books) != want {
+		t.Errorf("store holds %d books, want %d", len(books), want)
+	}
+	return rec
 }
 
 func TestCreatedBookIsReadableAtLocation(t *testing.T) {

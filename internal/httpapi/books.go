@@ -90,7 +90,7 @@ func (a *API) getBook(w http.ResponseWriter, r *http.Request) {
 
 func (a *API) createBook(w http.ResponseWriter, r *http.Request) {
 	var req createBookReq
-	if err := decodeJSON(w, r, &req); err != nil {
+	if err := a.decode(w, r, &req); err != nil {
 		writeRequestError(w, err)
 		return
 	}
