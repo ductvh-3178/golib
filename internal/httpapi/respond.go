@@ -9,8 +9,6 @@ import (
 	"github.com/ductvh-3178/golib/internal/catalog"
 )
 
-const maxBodyBytes = 1 << 20
-
 func writeJSON(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
@@ -23,12 +21,9 @@ func writeError(w http.ResponseWriter, status int, msg string) {
 	writeJSON(w, status, map[string]string{"error": msg})
 }
 
-// decodeJSON reads one JSON object of at most maxBodyBytes into dst and
-// rejects fields dst does not have.
-func decodeJSON(w http.ResponseWriter, r *http.Request, dst any) error {
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBodyBytes))
-	dec.DisallowUnknownFields()
-	return dec.Decode(dst)
+// writeFieldErrors answers 422 with what is wrong with each field.
+func writeFieldErrors(w http.ResponseWriter, fields map[string]string) {
+	writeJSON(w, http.StatusUnprocessableEntity, map[string]any{"error": "dữ liệu không hợp lệ", "fields": fields})
 }
 
 // writeStoreError answers a store error with its status. Unknown errors are

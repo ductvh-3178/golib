@@ -4,16 +4,53 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/ductvh-3178/golib/internal/catalog"
 )
 
-type newBookJSON struct {
+const maxCopies = 1000
+
+// createBookReq is the body of POST /books. Genre is optional: fiction when empty.
+type createBookReq struct {
 	ISBN   string `json:"isbn"`
 	Title  string `json:"title"`
 	Author string `json:"author"`
 	Year   int    `json:"year"`
+	Genre  string `json:"genre"`
 	Copies int    `json:"copies"`
+}
+
+// validate reports, by JSON field name, every rule the request breaks.
+func (req createBookReq) validate() map[string]string {
+	fields := make(map[string]string)
+	if !catalog.IsISBN13(req.ISBN) {
+		fields["isbn"] = "phải gồm đúng 13 chữ số"
+	}
+	if strings.TrimSpace(req.Title) == "" {
+		fields["title"] = "không được để trống"
+	}
+	if req.Copies < 1 || req.Copies > maxCopies {
+		fields["copies"] = fmt.Sprintf("phải từ 1 đến %d", maxCopies)
+	}
+	if req.Year < 0 {
+		fields["year"] = "không được âm"
+	}
+	var g catalog.Genre
+	if req.Genre != "" && g.UnmarshalText([]byte(req.Genre)) != nil {
+		fields["genre"] = "phải là fiction, science, history hoặc tech"
+	}
+	return fields
+}
+
+// book is the valid request as a new book with every copy on the shelf.
+func (req createBookReq) book() catalog.Book {
+	var g catalog.Genre
+	if req.Genre != "" {
+		g.UnmarshalText([]byte(req.Genre))
+	}
+	return catalog.Book{ISBN: req.ISBN, Title: strings.TrimSpace(req.Title), Author: req.Author, Year: req.Year,
+		Genre: g, Copies: req.Copies, Available: req.Copies}
 }
 
 func (a *API) listBooks(w http.ResponseWriter, r *http.Request) {
@@ -51,27 +88,17 @@ func (a *API) getBook(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, b)
 }
 
-// createBook adds a book; copies defaults to 1 and every copy starts on the shelf.
 func (a *API) createBook(w http.ResponseWriter, r *http.Request) {
-	var in newBookJSON
-	if err := decodeJSON(w, r, &in); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid JSON body")
+	var req createBookReq
+	if err := decodeJSON(w, r, &req); err != nil {
+		writeRequestError(w, err)
 		return
 	}
-	if !catalog.IsISBN13(in.ISBN) {
-		writeError(w, http.StatusBadRequest, "isbn must have 13 digits")
+	if fields := req.validate(); len(fields) > 0 {
+		writeFieldErrors(w, fields)
 		return
 	}
-	if in.Copies < 0 {
-		writeError(w, http.StatusBadRequest, "copies must not be negative")
-		return
-	}
-	if in.Copies == 0 {
-		in.Copies = 1
-	}
-	b, err := a.store.CreateBook(r.Context(), catalog.Book{
-		ISBN: in.ISBN, Title: in.Title, Author: in.Author, Year: in.Year, Copies: in.Copies, Available: in.Copies,
-	})
+	b, err := a.store.CreateBook(r.Context(), req.book())
 	if err != nil {
 		a.writeStoreError(w, r, err)
 		return

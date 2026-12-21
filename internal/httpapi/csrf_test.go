@@ -25,7 +25,7 @@ func TestCSRF(t *testing.T) {
 		{"POST /loans cross-site bị chặn", "POST", "/loans", "cross-site", "", http.StatusForbidden},
 		{"GET cross-site vẫn đọc được", "GET", "/books", "cross-site", "https://evil.example", http.StatusOK},
 	}
-	bodies := map[string]string{"/books": `{"isbn":"9780000000001"}`, "/loans": `{"book_id":1}`}
+	bodies := map[string]string{"/books": `{"isbn":"9780000000001","title":"Go","copies":1}`, "/loans": `{"book_id":1}`}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			lib := sampleLibrary()

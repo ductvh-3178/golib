@@ -15,11 +15,11 @@ func (a *API) createLoan(w http.ResponseWriter, r *http.Request) {
 	}
 	var in newLoanJSON
 	if err := decodeJSON(w, r, &in); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid JSON body")
+		writeRequestError(w, err)
 		return
 	}
 	if in.BookID < 1 {
-		writeError(w, http.StatusBadRequest, "book_id must be a positive integer")
+		writeFieldErrors(w, map[string]string{"book_id": "phải là số nguyên dương"})
 		return
 	}
 	loan, err := a.store.Borrow(r.Context(), in.BookID, memberID)

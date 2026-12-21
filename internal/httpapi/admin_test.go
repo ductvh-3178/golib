@@ -50,7 +50,7 @@ func TestDeleteBookThenGet(t *testing.T) {
 
 func checkDeleteThenGet(t *testing.T, h http.Handler) {
 	t.Helper()
-	if rec := request(t, h, "POST", "/books", `{"isbn":"9780000000001"}`, APIKeyHeader, "k-alice"); rec.Code != 201 {
+	if rec := request(t, h, "POST", "/books", `{"isbn":"9780000000001","title":"Go","copies":1}`, APIKeyHeader, "k-alice"); rec.Code != 201 {
 		t.Fatalf("POST /books = %d", rec.Code)
 	}
 	if rec := request(t, h, "DELETE", "/admin/books/1", "", APIKeyHeader, "k-alice"); rec.Code != 204 || rec.Body.Len() != 0 {

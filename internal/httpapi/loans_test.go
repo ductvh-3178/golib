@@ -43,10 +43,10 @@ func TestCreateLoanRejects(t *testing.T) {
 	}{
 		{"sách không có", `{"book_id":99}`, 404, `{"error":"book not found"}`},
 		{"sách hết bản", `{"book_id":2}`, 409, `{"error":"no copies available"}`},
-		{"thiếu book_id", `{}`, 400, `{"error":"book_id must be a positive integer"}`},
-		{"book_id âm", `{"book_id":-1}`, 400, `{"error":"book_id must be a positive integer"}`},
-		{"không được mượn hộ người khác", `{"book_id":1,"member_id":2}`, 400, `{"error":"invalid JSON body"}`},
-		{"JSON hỏng", `[1]`, 400, `{"error":"invalid JSON body"}`},
+		{"thiếu book_id", `{}`, 422, `{"error":"dữ liệu không hợp lệ","fields":{"book_id":"phải là số nguyên dương"}}`},
+		{"book_id âm", `{"book_id":-1}`, 422, `{"error":"dữ liệu không hợp lệ","fields":{"book_id":"phải là số nguyên dương"}}`},
+		{"không được mượn hộ người khác", `{"book_id":1,"member_id":2}`, 400, `{"error":"unknown field \"member_id\""}`},
+		{"không phải đối tượng", `[1]`, 400, `{"error":"body phải là một đối tượng JSON"}`},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

@@ -13,31 +13,37 @@ func TestCreateBook(t *testing.T) {
 	cases := []struct {
 		name         string
 		body         string
+		contentType  string
 		wantStatus   int
 		wantLocation string
 		wantBody     string
 	}{
-		{"chỉ có ISBN", `{"ISBN":"9780000000001"}`, 201, "/books/3",
-			`{"id":3,"isbn":"9780000000001","title":"","genre":"fiction","copies":1,"available":1}`},
-		{"đủ trường, mọi bản trên kệ", `{"isbn":"9780000000002","title":"Tắt đèn","author":"Ngô Tất Tố","year":1939,"copies":4}`, 201, "/books/3",
+		{"hợp lệ", `{"isbn":"9780134190440","title":"Go","copies":1}`, "application/json", 201, "/books/3",
+			`{"id":3,"isbn":"9780134190440","title":"Go","genre":"fiction","copies":1,"available":1}`},
+		{"đủ trường, mọi bản trên kệ", `{"isbn":"9780000000002","title":" Tắt đèn ","author":"Ngô Tất Tố","year":1939,"genre":"fiction","copies":4}`, "application/json; charset=utf-8", 201, "/books/3",
 			`{"id":3,"isbn":"9780000000002","title":"Tắt đèn","author":"Ngô Tất Tố","year":1939,"genre":"fiction","copies":4,"available":4}`},
-		{"ISBN trùng", `{"isbn":"9786041000001"}`, 409, "", `{"error":"isbn already exists"}`},
-		{"ISBN 12 chữ số", `{"isbn":"978000000000"}`, 400, "", `{"error":"isbn must have 13 digits"}`},
-		{"ISBN có chữ", `{"isbn":"978000000000X"}`, 400, "", `{"error":"isbn must have 13 digits"}`},
-		{"thiếu ISBN", `{"title":"Không mã"}`, 400, "", `{"error":"isbn must have 13 digits"}`},
-		{"copies âm", `{"isbn":"9780000000001","copies":-1}`, 400, "", `{"error":"copies must not be negative"}`},
-		{"JSON hỏng", `{"isbn":`, 400, "", `{"error":"invalid JSON body"}`},
-		{"thân rỗng", ``, 400, "", `{"error":"invalid JSON body"}`},
-		{"trường lạ", `{"isbn":"9780000000001","available":9}`, 400, "", `{"error":"invalid JSON body"}`},
-		{"sai kiểu", `{"isbn":9780000000001}`, 400, "", `{"error":"invalid JSON body"}`},
-		{"thân quá 1 MiB", `{"isbn":"9780000000001","title":"` + strings.Repeat("a", maxBodyBytes) + `"}`, 400, "", `{"error":"invalid JSON body"}`},
+		{"thiếu Content-Type", `{"isbn":"9780134190440","title":"Go","copies":1}`, "", 415, "", `{"error":"Content-Type phải là application/json"}`},
+		{"Content-Type form", `{"isbn":"9780134190440","title":"Go","copies":1}`, "application/x-www-form-urlencoded", 415, "", `{"error":"Content-Type phải là application/json"}`},
+		{"sai cú pháp", `{"isbn":"1",}`, "application/json", 400, "", `{"error":"JSON sai cú pháp ở byte 13"}`},
+		{"bị cắt cụt", `{"isbn":`, "application/json", 400, "", `{"error":"JSON bị cắt cụt"}`},
+		{"body rỗng", ``, "application/json", 400, "", `{"error":"body rỗng"}`},
+		{"khoá lạ", `{"isbn":"9780134190440","title":"Go","copies":1,"id":5}`, "application/json", 400, "", `{"error":"unknown field \"id\""}`},
+		{"sai kiểu", `{"isbn":9780134190440,"title":"Go","copies":1}`, "application/json", 400, "", `{"error":"trường \"isbn\" phải là string"}`},
+		{"hai đối tượng", `{"isbn":"9780134190440","title":"Go","copies":1}{}`, "application/json", 400, "", `{"error":"body chỉ được chứa một đối tượng JSON"}`},
+		{"vi phạm quy tắc", `{"isbn":"123","title":" ","copies":0}`, "application/json", 422, "",
+			`{"error":"dữ liệu không hợp lệ","fields":{"copies":"phải từ 1 đến 1000","isbn":"phải gồm đúng 13 chữ số","title":"không được để trống"}}`},
+		{"genre lạ, year âm, copies quá lớn", `{"isbn":"9780134190440","title":"Go","copies":1001,"year":-1,"genre":"poetry"}`, "application/json", 422, "",
+			`{"error":"dữ liệu không hợp lệ","fields":{"copies":"phải từ 1 đến 1000","genre":"phải là fiction, science, history hoặc tech","year":"không được âm"}}`},
+		{"ISBN trùng", `{"isbn":"9786041000001","title":"Go","copies":1}`, "application/json", 409, "", `{"error":"isbn already exists"}`},
+		{"body 2 MiB", `{"isbn":"9780134190440","title":"` + strings.Repeat("a", 2<<20) + `","copies":1}`, "application/json", 413, "", `{"error":"body vượt quá 1048576 byte"}`},
+		{"đối tượng thứ hai làm vượt 1 MiB", `{"isbn":"9780134190440","title":"Go","copies":1}` + strings.Repeat(" ", 1<<20), "application/json", 413, "", `{"error":"body vượt quá 1048576 byte"}`},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			lib := sampleLibrary()
-			rec := request(t, NewAPI(lib, nil, testKeys).Routes(), "POST", "/books", tc.body, APIKeyHeader, "k-alice")
+			rec := request(t, NewAPI(lib, nil, testKeys).Routes(), "POST", "/books", tc.body, APIKeyHeader, "k-alice", "Content-Type", tc.contentType)
 			if rec.Code != tc.wantStatus || strings.TrimSpace(rec.Body.String()) != tc.wantBody {
-				t.Errorf("got %d %s, want %d %s", rec.Code, rec.Body, tc.wantStatus, tc.wantBody)
+				t.Errorf("got %d %.300s, want %d %s", rec.Code, rec.Body, tc.wantStatus, tc.wantBody)
 			}
 			if got := rec.Header().Get("Location"); got != tc.wantLocation {
 				t.Errorf("Location = %q, want %q", got, tc.wantLocation)
@@ -52,7 +58,10 @@ func TestCreateBook(t *testing.T) {
 
 func TestCreatedBookIsReadableAtLocation(t *testing.T) {
 	h := NewAPI(sampleLibrary(), nil, testKeys).Routes()
-	created := request(t, h, "POST", "/books", `{"isbn":"9780000000001","title":"Tắt đèn"}`, APIKeyHeader, "k-alice")
+	created := request(t, h, "POST", "/books", `{"isbn":"9780000000001","title":"Tắt đèn","copies":2}`, APIKeyHeader, "k-alice")
+	if created.Code != 201 {
+		t.Fatalf("POST /books = %d %s", created.Code, created.Body)
+	}
 	got := request(t, h, "GET", created.Header().Get("Location"), "")
 	if got.Code != 200 || got.Body.String() != created.Body.String() {
 		t.Errorf("GET %s = %d %s, want the created book %s", created.Header().Get("Location"), got.Code, got.Body, created.Body)
@@ -77,7 +86,7 @@ func TestStoreFailureIsHidden(t *testing.T) {
 	for _, r := range []struct{ method, target, body string }{
 		{"GET", "/books", ""},
 		{"GET", "/books/1", ""},
-		{"POST", "/books", `{"isbn":"9780000000001"}`},
+		{"POST", "/books", `{"isbn":"9780000000001","title":"Go","copies":1}`},
 		{"POST", "/loans", `{"book_id":1}`},
 		{"GET", "/admin/stats", ""},
 		{"DELETE", "/admin/books/1", ""},
