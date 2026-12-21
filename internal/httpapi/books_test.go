@@ -22,25 +22,25 @@ type createBookCase struct {
 }
 
 var createBookCases = []createBookCase{
-		{"hợp lệ", `{"isbn":"9780134190440","title":"Go","copies":1}`, "application/json", 201, "/books/3",
-			`{"id":3,"isbn":"9780134190440","title":"Go","genre":"fiction","copies":1,"available":1}`},
-		{"đủ trường, mọi bản trên kệ", `{"isbn":"9780000000002","title":" Tắt đèn ","author":"Ngô Tất Tố","year":1939,"genre":"fiction","copies":4}`, "application/json; charset=utf-8", 201, "/books/3",
-			`{"id":3,"isbn":"9780000000002","title":"Tắt đèn","author":"Ngô Tất Tố","year":1939,"genre":"fiction","copies":4,"available":4}`},
-		{"thiếu Content-Type", `{"isbn":"9780134190440","title":"Go","copies":1}`, "", 415, "", `{"error":"Content-Type phải là application/json"}`},
-		{"Content-Type form", `{"isbn":"9780134190440","title":"Go","copies":1}`, "application/x-www-form-urlencoded", 415, "", `{"error":"Content-Type phải là application/json"}`},
-		{"sai cú pháp", `{"isbn":"1",}`, "application/json", 400, "", `{"error":"JSON sai cú pháp ở byte 13"}`},
-		{"bị cắt cụt", `{"isbn":`, "application/json", 400, "", `{"error":"JSON bị cắt cụt"}`},
-		{"body rỗng", ``, "application/json", 400, "", `{"error":"body rỗng"}`},
-		{"khoá lạ", `{"isbn":"9780134190440","title":"Go","copies":1,"id":5}`, "application/json", 400, "", `{"error":"unknown field \"id\""}`},
-		{"sai kiểu", `{"isbn":9780134190440,"title":"Go","copies":1}`, "application/json", 400, "", `{"error":"trường \"isbn\" phải là string"}`},
-		{"hai đối tượng", `{"isbn":"9780134190440","title":"Go","copies":1}{}`, "application/json", 400, "", `{"error":"body chỉ được chứa một đối tượng JSON"}`},
-		{"vi phạm quy tắc", `{"isbn":"123","title":" ","copies":0}`, "application/json", 422, "",
-			`{"error":"dữ liệu không hợp lệ","fields":{"copies":"phải từ 1 đến 1000","isbn":"phải gồm đúng 13 chữ số","title":"không được để trống"}}`},
-		{"genre lạ, year âm, copies quá lớn", `{"isbn":"9780134190440","title":"Go","copies":1001,"year":-1,"genre":"poetry"}`, "application/json", 422, "",
-			`{"error":"dữ liệu không hợp lệ","fields":{"copies":"phải từ 1 đến 1000","genre":"phải là fiction, science, history hoặc tech","year":"không được âm"}}`},
-		{"ISBN trùng", `{"isbn":"9786041000001","title":"Go","copies":1}`, "application/json", 409, "", `{"error":"isbn already exists"}`},
-		{"body 2 MiB", `{"isbn":"9780134190440","title":"` + strings.Repeat("a", 2<<20) + `","copies":1}`, "application/json", 413, "", `{"error":"body vượt quá 1048576 byte"}`},
-		{"đối tượng thứ hai làm vượt 1 MiB", `{"isbn":"9780134190440","title":"Go","copies":1}` + strings.Repeat(" ", 1<<20), "application/json", 413, "", `{"error":"body vượt quá 1048576 byte"}`},
+	{"hợp lệ", `{"isbn":"9780134190440","title":"Go","copies":1}`, "application/json", 201, "/books/3",
+		`{"id":3,"isbn":"9780134190440","title":"Go","genre":"fiction","copies":1,"available":1}`},
+	{"đủ trường, mọi bản trên kệ", `{"isbn":"9780000000002","title":" Tắt đèn ","author":"Ngô Tất Tố","year":1939,"genre":"fiction","copies":4}`, "application/json; charset=utf-8", 201, "/books/3",
+		`{"id":3,"isbn":"9780000000002","title":"Tắt đèn","author":"Ngô Tất Tố","year":1939,"genre":"fiction","copies":4,"available":4}`},
+	{"thiếu Content-Type", `{"isbn":"9780134190440","title":"Go","copies":1}`, "", 415, "", `{"error":"Content-Type phải là application/json"}`},
+	{"Content-Type form", `{"isbn":"9780134190440","title":"Go","copies":1}`, "application/x-www-form-urlencoded", 415, "", `{"error":"Content-Type phải là application/json"}`},
+	{"sai cú pháp", `{"isbn":"1",}`, "application/json", 400, "", `{"error":"JSON sai cú pháp ở byte 13"}`},
+	{"bị cắt cụt", `{"isbn":`, "application/json", 400, "", `{"error":"JSON bị cắt cụt"}`},
+	{"body rỗng", ``, "application/json", 400, "", `{"error":"body rỗng"}`},
+	{"khoá lạ", `{"isbn":"9780134190440","title":"Go","copies":1,"id":5}`, "application/json", 400, "", `{"error":"unknown field \"id\""}`},
+	{"sai kiểu", `{"isbn":9780134190440,"title":"Go","copies":1}`, "application/json", 400, "", `{"error":"trường \"isbn\" phải là string"}`},
+	{"hai đối tượng", `{"isbn":"9780134190440","title":"Go","copies":1}{}`, "application/json", 400, "", `{"error":"body chỉ được chứa một đối tượng JSON"}`},
+	{"vi phạm quy tắc", `{"isbn":"123","title":" ","copies":0}`, "application/json", 422, "",
+		`{"error":"dữ liệu không hợp lệ","fields":{"copies":"phải từ 1 đến 1000","isbn":"phải gồm đúng 13 chữ số","title":"không được để trống"}}`},
+	{"genre lạ, year âm, copies quá lớn", `{"isbn":"9780134190440","title":"Go","copies":1001,"year":-1,"genre":"poetry"}`, "application/json", 422, "",
+		`{"error":"dữ liệu không hợp lệ","fields":{"copies":"phải từ 1 đến 1000","genre":"phải là fiction, science, history hoặc tech","year":"không được âm"}}`},
+	{"ISBN trùng", `{"isbn":"9786041000001","title":"Go","copies":1}`, "application/json", 409, "", `{"error":"isbn already exists"}`},
+	{"body 2 MiB", `{"isbn":"9780134190440","title":"` + strings.Repeat("a", 2<<20) + `","copies":1}`, "application/json", 413, "", `{"error":"body vượt quá 1048576 byte"}`},
+	{"đối tượng thứ hai làm vượt 1 MiB", `{"isbn":"9780134190440","title":"Go","copies":1}` + strings.Repeat(" ", 1<<20), "application/json", 413, "", `{"error":"body vượt quá 1048576 byte"}`},
 }
 
 func TestCreateBook(t *testing.T) {
@@ -128,3 +128,6 @@ func TestStoreFailureIsHidden(t *testing.T) {
 	}
 }
 func (s failingStore) DeleteBook(context.Context, int) error { return s.err }
+func (s failingStore) ImportBooks(context.Context, []catalog.Book) (int, error) {
+	return 0, s.err
+}

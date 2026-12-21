@@ -14,6 +14,16 @@ var (
 	ErrBookOnLoan    = errors.New("book has copies on loan")
 )
 
+// IndexError is an error about one element of a batch, counted from 0.
+type IndexError struct {
+	Index int
+	Err   error
+}
+
+func (e *IndexError) Error() string { return fmt.Sprintf("element %d: %v", e.Index, e.Err) }
+
+func (e *IndexError) Unwrap() error { return e.Err }
+
 type LoanError struct {
 	Op       string
 	MemberID int

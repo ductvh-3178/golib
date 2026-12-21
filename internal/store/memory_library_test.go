@@ -97,3 +97,35 @@ func TestMemoryLibraryDeleteBook(t *testing.T) {
 		t.Errorf("CreateBook after a delete = %+v, %v; want ID 3, never reusing 1", b, err)
 	}
 }
+
+func TestMemoryLibraryImportBooks(t *testing.T) {
+	ctx := t.Context()
+	l := NewMemoryLibrary(catalog.Book{ISBN: "9780000000001", Title: "A", Copies: 1, Available: 1})
+	batch := []catalog.Book{{ISBN: "9780000000002"}, {ISBN: "9780000000003"}}
+
+	var idx *catalog.IndexError
+	if _, err := l.ImportBooks(ctx, append(batch, catalog.Book{ISBN: "9780000000001"})); !errors.As(err, &idx) || idx.Index != 2 || !errors.Is(err, catalog.ErrDuplicateISBN) {
+		t.Errorf("import with a taken ISBN err = %v, want IndexError{2, ErrDuplicateISBN}", err)
+	}
+	if _, err := l.ImportBooks(ctx, append(batch, batch[0])); !errors.As(err, &idx) || idx.Index != 2 {
+		t.Errorf("import repeating an ISBN err = %v, want IndexError at 2", err)
+	}
+	if books, _ := l.ListBooks(ctx); len(books) != 1 {
+		t.Fatalf("a refused import left %d books, want 1", len(books))
+	}
+	if n, err := l.ImportBooks(ctx, batch); n != 2 || err != nil {
+		t.Fatalf("ImportBooks = %d, %v", n, err)
+	}
+	if b, err := l.GetBook(ctx, 3); err != nil || b.ISBN != "9780000000003" {
+		t.Errorf("GetBook(3) = %+v, %v", b, err)
+	}
+	if _, err := l.CreateBook(ctx, catalog.Book{ISBN: "9780000000002"}); !errors.Is(err, catalog.ErrDuplicateISBN) {
+		t.Errorf("CreateBook with an imported ISBN err = %v, want ErrDuplicateISBN", err)
+	}
+	if err := l.DeleteBook(ctx, 2); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := l.CreateBook(ctx, catalog.Book{ISBN: "9780000000002"}); err != nil {
+		t.Errorf("CreateBook after deleting that ISBN = %v, want it free again", err)
+	}
+}

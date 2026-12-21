@@ -17,13 +17,15 @@ const TrustedAdminOrigin = "https://admin.golib.example"
 // Store is what the API needs from storage. It reports a missing book as
 // catalog.ErrNotFound, a taken ISBN as catalog.ErrDuplicateISBN, a refused
 // loan as catalog.ErrNoCopies or catalog.ErrLimitReached and a book that
-// cannot be deleted yet as catalog.ErrBookOnLoan.
+// cannot be deleted yet as catalog.ErrBookOnLoan. ImportBooks adds a whole
+// batch or nothing, naming a bad book with a *catalog.IndexError.
 type Store interface {
 	ListBooks(ctx context.Context) ([]catalog.Book, error)
 	GetBook(ctx context.Context, id int) (catalog.Book, error)
 	CreateBook(ctx context.Context, b catalog.Book) (catalog.Book, error)
 	Borrow(ctx context.Context, bookID, memberID int, at time.Time) (catalog.Loan, error)
 	DeleteBook(ctx context.Context, id int) error
+	ImportBooks(ctx context.Context, books []catalog.Book) (int, error)
 }
 
 type API struct {
@@ -60,6 +62,7 @@ func (a *API) Routes() *http.ServeMux {
 	mux.HandleFunc("GET /books", a.listBooks)
 	mux.HandleFunc("GET /books/{id}", a.getBook)
 	mux.Handle("POST /books", a.requireKey(http.HandlerFunc(a.createBook)))
+	mux.Handle("POST /books/import", a.requireKey(http.HandlerFunc(a.importBooks)))
 	mux.Handle("POST /loans", a.requireKey(http.HandlerFunc(a.createLoan)))
 	mux.HandleFunc("POST /events", a.handleEvent)
 	mux.HandleFunc("GET /debug/panic", debugPanic)
