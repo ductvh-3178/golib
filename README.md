@@ -54,10 +54,10 @@ Dấu ✔ là cần header `X-API-Key`. Người mượn được xác định t
 | `GET /books`, `GET /books/{id}` | | 200, 404 |
 | `POST /books` | ✔ | 201, 409 khi trùng ISBN, 422 khi dữ liệu sai |
 | `POST /books/import` | ✔ | 200, nhập cả mảng hoặc không nhập gì; 400 khi trùng ISBN |
-| `DELETE /books/{id}` | ✔ | 204, 409 khi sách đang hoặc từng được mượn |
+| `GET /admin/stats` | ✔ | 200 |
+| `DELETE /admin/books/{id}` | ✔ | 204, 404, 409 khi sách đang hoặc từng được mượn |
 | `POST /loans` | ✔ | 201, 404, 409 khi hết bản hoặc đủ 3 cuốn |
 | `POST /events` | | 200, 422 |
-| `GET /admin/stats` | ✔ | 200 |
 
 ```bash
 curl -i localhost:8080/books -H 'X-API-Key: k-alice' -H 'Content-Type: application/json' \

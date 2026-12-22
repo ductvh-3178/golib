@@ -56,7 +56,7 @@ func TestDatabaseOnlyRefusals(t *testing.T) {
 		wantBody             string
 	}{
 		{"POST", "/loans", `{"book_id":1}`, catalog.ErrMemberNotFound, 404, `{"error":"member not found"}`},
-		{"DELETE", "/books/1", "", catalog.ErrBookHasHistory, 409, `{"error":"book has past loans"}`},
+		{"DELETE", "/admin/books/1", "", catalog.ErrBookHasHistory, 409, `{"error":"book has past loans"}`},
 	}
 	for _, tc := range cases {
 		h := NewAPI(refusingStore{sampleLibrary(), tc.err}, nil, testKeys).Routes()

@@ -65,14 +65,14 @@ func TestStatusRecorder(t *testing.T) {
 func TestLoggingWritesOneLinePerRequest(t *testing.T) {
 	logger, buf := bufferLogger()
 	h := NewAPI(sampleLibrary(), logger, testKeys).Handler()
-	for _, r := range [][2]string{{"GET", "/books/1"}, {"GET", "/books/99"}, {"PUT", "/books/1"}, {"GET", "/health"}} {
+	for _, r := range [][2]string{{"GET", "/books/1"}, {"GET", "/books/99"}, {"DELETE", "/books/1"}, {"GET", "/health"}} {
 		request(t, h, r[0], r[1], "")
 	}
 	lines := strings.Split(strings.TrimSpace(buf.String()), "\n")
 	want := []string{
 		`level=INFO msg=request method=GET path=/books/1 status=200 duration=`,
 		`level=INFO msg=request method=GET path=/books/99 status=404 duration=`,
-		`level=INFO msg=request method=PUT path=/books/1 status=405 duration=`,
+		`level=INFO msg=request method=DELETE path=/books/1 status=405 duration=`,
 		`level=INFO msg=request method=GET path=/health status=200 duration=`,
 	}
 	if len(lines) != len(want) {
