@@ -12,6 +12,9 @@ var (
 	ErrNotBorrowed   = errors.New("book not borrowed by this member")
 	ErrDuplicateISBN = errors.New("duplicate ISBN")
 	ErrBookOnLoan    = errors.New("book has copies on loan")
+
+	ErrBookHasHistory = errors.New("book has past loans")
+	ErrMemberNotFound = errors.New("member not found")
 )
 
 // IndexError is an error about one element of a batch, counted from 0.

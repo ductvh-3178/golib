@@ -1,19 +1,24 @@
-// Command golib-api serves an in-memory GoLib catalog and its loans over HTTP,
-// with the admin routes also on a loopback-only port of their own.
+// Command golib-api serves the GoLib catalog and its loans over HTTP from
+// the PostgreSQL database in DATABASE_URL, with the admin routes also on a
+// loopback-only port of their own.
 package main
 
 import (
 	"context"
 	"flag"
+	"fmt"
 	"log/slog"
 	"os"
 	"os/signal"
 	"syscall"
 
-	"github.com/ductvh-3178/golib/internal/catalog"
 	"github.com/ductvh-3178/golib/internal/httpapi"
 	"github.com/ductvh-3178/golib/internal/store"
 )
+
+const dsnEnv = "DATABASE_URL"
+
+var _ httpapi.Store = (*store.PGStore)(nil)
 
 func main() {
 	addr := flag.String("addr", "localhost:8080", "địa chỉ lắng nghe của API public")
@@ -28,18 +33,34 @@ func main() {
 		<-ctx.Done()
 		stop()
 	}()
+	if os.Getenv(dsnEnv) == "" {
+		fmt.Fprintln(os.Stderr, dsnEnv+" chưa đặt")
+		os.Exit(1)
+	}
+	db, err := store.OpenDB(ctx, os.Getenv(dsnEnv))
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	defer db.Close()
+	if err := store.Migrate(ctx, db); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		db.Close()
+		os.Exit(1)
+	}
 	keys, err := apiKeys(logger)
 	if err != nil {
 		logger.Error("đọc "+keysEnv, "err", err)
+		db.Close()
 		os.Exit(1)
 	}
-	books := seedBooks()
-	api := httpapi.NewAPI(store.NewMemoryLibrary(books...), logger, keys)
+	api := httpapi.NewAPI(store.NewPGStore(db), logger, keys)
 	public := httpapi.NewServer(*addr, api.Handler())
 	admin := httpapi.NewServer(*adminAddr, api.AdminHandler())
-	logger.Info("golib-api đang chạy", "addr", *addr, "admin_addr", *adminAddr, "books", len(books))
+	logger.Info("golib-api đang chạy", "addr", *addr, "admin_addr", *adminAddr)
 	if err := httpapi.RunAll(ctx, public, admin); err != nil {
 		logger.Error("server dừng vì lỗi", "err", err)
+		db.Close()
 		os.Exit(1)
 	}
 	logger.Info("đã tắt êm")
@@ -56,12 +77,4 @@ func apiKeys(logger *slog.Logger) (map[string]int, error) {
 		return map[string]int{"k-alice": 1, "k-bob": 2}, nil
 	}
 	return httpapi.ParseAPIKeys(s)
-}
-
-func seedBooks() []catalog.Book {
-	return []catalog.Book{
-		{ISBN: "9786041000001", Title: "Dế Mèn phiêu lưu ký", Author: "Tô Hoài", Year: 1941, Genre: catalog.Fiction, Copies: 2, Available: 2},
-		{ISBN: "9786041000002", Title: "Vũ trụ", Author: "Carl Sagan", Year: 1980, Genre: catalog.Science, Copies: 1, Available: 1},
-		{ISBN: "9786041000003", Title: "Số Đỏ", Author: "Vũ Trọng Phụng", Year: 1936, Genre: catalog.Fiction, Copies: 3, Available: 3},
-	}
 }

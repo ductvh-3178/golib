@@ -55,7 +55,7 @@ type routeCase struct {
 var routeCases = []routeCase{
 	{name: "200 sách theo id", method: "GET", target: "/books/1", routeWant: routeWant{status: 200, bodyHas: `"title":"Dế Mèn phiêu lưu ký"`}},
 	{name: "200 danh sách", method: "GET", target: "/books", routeWant: routeWant{status: 200, bodyHas: `"id":2`}},
-	{name: "200 health", method: "GET", target: "/health", routeWant: routeWant{status: 200, bodyHas: `{"status":"ok"}`}},
+	{name: "200 health", method: "GET", target: "/health", routeWant: routeWant{status: 200, bodyHas: `{"db":"up","status":"ok"}`}},
 	{name: "200 HEAD theo GET", method: "HEAD", target: "/books/1", routeWant: routeWant{status: 200},
 		chi: &routeWant{status: 405, allow: "DELETE, GET"}, note: "ServeMux cho HEAD chạy theo route GET; chi chỉ khớp đúng method đã đăng ký"},
 	{name: "400 id chữ", method: "GET", target: "/books/abc", routeWant: routeWant{status: 400, bodyHas: `"id must be a positive integer"`}},

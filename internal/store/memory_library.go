@@ -29,6 +29,9 @@ func NewMemoryLibrary(books ...catalog.Book) *MemoryLibrary {
 	return &MemoryLibrary{books: mem, isbns: isbns, loans: catalog.NewLibrary(mem)}
 }
 
+// Ping always succeeds: memory has nothing to lose touch with.
+func (l *MemoryLibrary) Ping(context.Context) error { return nil }
+
 func (l *MemoryLibrary) ListBooks(_ context.Context) ([]catalog.Book, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()

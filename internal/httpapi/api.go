@@ -17,9 +17,12 @@ const TrustedAdminOrigin = "https://admin.golib.example"
 // Store is what the API needs from storage. It reports a missing book as
 // catalog.ErrNotFound, a taken ISBN as catalog.ErrDuplicateISBN, a refused
 // loan as catalog.ErrNoCopies or catalog.ErrLimitReached and a book that
-// cannot be deleted yet as catalog.ErrBookOnLoan. ImportBooks adds a whole
+// cannot be deleted as catalog.ErrBookOnLoan or catalog.ErrBookHasHistory. A
+// store that knows its members reports a missing one as
+// catalog.ErrMemberNotFound. Ping fails when storage is down. ImportBooks adds a whole
 // batch or nothing, naming a bad book with a *catalog.IndexError.
 type Store interface {
+	Ping(ctx context.Context) error
 	ListBooks(ctx context.Context) ([]catalog.Book, error)
 	GetBook(ctx context.Context, id int) (catalog.Book, error)
 	CreateBook(ctx context.Context, b catalog.Book) (catalog.Book, error)
@@ -27,6 +30,10 @@ type Store interface {
 	DeleteBook(ctx context.Context, id int) error
 	ImportBooks(ctx context.Context, books []catalog.Book) (int, error)
 }
+
+// healthPingTimeout stays under apiclient.HealthTimeout so a client gets the
+// 503 instead of timing out itself.
+const healthPingTimeout = time.Second
 
 type API struct {
 	store  Store
@@ -97,6 +104,14 @@ func crossOriginProtection(next http.Handler) http.Handler {
 
 func debugPanic(http.ResponseWriter, *http.Request) { panic("boom") }
 
+// health answers 200 while the store responds within healthPingTimeout, else 503.
 func (a *API) health(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+	ctx, cancel := context.WithTimeout(r.Context(), healthPingTimeout)
+	defer cancel()
+	if err := a.store.Ping(ctx); err != nil {
+		a.logger.Warn("health", "err", err)
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"status": "degraded", "db": "down"})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"status": "ok", "db": "up"})
 }

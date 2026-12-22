@@ -1,16 +1,21 @@
 package httpapi
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"time"
 
 	"github.com/ductvh-3178/golib/internal/catalog"
 )
 
-const maxImportBytes = 50 << 20
+const (
+	maxImportBytes = 50 << 20
+	importTimeout  = 2 * time.Minute
+)
 
 // importError is a body POST /books/import refuses, with the status and, for
 // a book that breaks the rules, its fields.
@@ -39,11 +44,18 @@ func (a *API) importBooks(w http.ResponseWriter, r *http.Request) {
 		writeError(w, ie.status, ie.msg)
 		return
 	}
-	n, err := a.store.ImportBooks(r.Context(), books)
+	// Storing a big batch outlasts the server's WriteTimeout, which would drop
+	// the connection after the books are in.
+	if err := http.NewResponseController(w).SetWriteDeadline(time.Now().Add(importTimeout)); err != nil && !errors.Is(err, http.ErrNotSupported) {
+		a.logger.Warn("gia hạn ghi", "err", err)
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), importTimeout-5*time.Second)
+	defer cancel()
+	n, err := a.store.ImportBooks(ctx, books)
 	var idx *catalog.IndexError
 	switch {
 	case errors.As(err, &idx) && errors.Is(err, catalog.ErrDuplicateISBN):
-		writeError(w, http.StatusConflict, fmt.Sprintf("phần tử %d: isbn already exists", idx.Index))
+		writeError(w, http.StatusBadRequest, fmt.Sprintf("sách thứ %d: %v", idx.Index, idx.Err))
 	case err != nil:
 		a.writeStoreError(w, r, err)
 	default:

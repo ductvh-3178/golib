@@ -9,7 +9,10 @@ import (
 	"github.com/ductvh-3178/golib/internal/catalog"
 )
 
-const maxCopies = 1000
+const (
+	maxCopies = 1000
+	maxYear   = 9999
+)
 
 // createBookReq is the body of POST /books. Genre is optional: fiction when empty.
 type createBookReq struct {
@@ -33,8 +36,16 @@ func (req createBookReq) validate() map[string]string {
 	if req.Copies < 1 || req.Copies > maxCopies {
 		fields["copies"] = fmt.Sprintf("phải từ 1 đến %d", maxCopies)
 	}
+	if strings.ContainsRune(req.Title, 0) {
+		fields["title"] = "không được chứa ký tự NUL"
+	}
+	if strings.ContainsRune(req.Author, 0) {
+		fields["author"] = "không được chứa ký tự NUL"
+	}
 	if req.Year < 0 {
 		fields["year"] = "không được âm"
+	} else if req.Year > maxYear {
+		fields["year"] = fmt.Sprintf("không được quá %d", maxYear)
 	}
 	var g catalog.Genre
 	if req.Genre != "" && g.UnmarshalText([]byte(req.Genre)) != nil {

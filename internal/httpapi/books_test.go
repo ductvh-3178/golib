@@ -36,6 +36,8 @@ var createBookCases = []createBookCase{
 	{"hai đối tượng", `{"isbn":"9780134190440","title":"Go","copies":1}{}`, "application/json", 400, "", `{"error":"body chỉ được chứa một đối tượng JSON"}`},
 	{"vi phạm quy tắc", `{"isbn":"123","title":" ","copies":0}`, "application/json", 422, "",
 		`{"error":"dữ liệu không hợp lệ","fields":{"copies":"phải từ 1 đến 1000","isbn":"phải gồm đúng 13 chữ số","title":"không được để trống"}}`},
+	{"year quá lớn, NUL trong title và author", `{"isbn":"9780134190440","title":"G\u0000o","author":"\u0000","copies":1,"year":10000}`, "application/json", 422, "",
+		`{"error":"dữ liệu không hợp lệ","fields":{"author":"không được chứa ký tự NUL","title":"không được chứa ký tự NUL","year":"không được quá 9999"}}`},
 	{"genre lạ, year âm, copies quá lớn", `{"isbn":"9780134190440","title":"Go","copies":1001,"year":-1,"genre":"poetry"}`, "application/json", 422, "",
 		`{"error":"dữ liệu không hợp lệ","fields":{"copies":"phải từ 1 đến 1000","genre":"phải là fiction, science, history hoặc tech","year":"không được âm"}}`},
 	{"ISBN trùng", `{"isbn":"9786041000001","title":"Go","copies":1}`, "application/json", 409, "", `{"error":"isbn already exists"}`},
@@ -127,6 +129,7 @@ func TestStoreFailureIsHidden(t *testing.T) {
 		}
 	}
 }
+func (s failingStore) Ping(context.Context) error            { return s.err }
 func (s failingStore) DeleteBook(context.Context, int) error { return s.err }
 func (s failingStore) ImportBooks(context.Context, []catalog.Book) (int, error) {
 	return 0, s.err
