@@ -52,7 +52,7 @@ func NewAPI(s Store, logger *slog.Logger, keys map[string]int) *API {
 	return &API{store: s, logger: logger, keys: digests, now: time.Now, decode: decodeJSON}
 }
 
-// Routes registers every endpoint; adding a book or a loan and everything
+// Routes registers every endpoint; changing books or loans and everything
 // under /admin/ needs an API key.
 // Method patterns make the mux answer other methods with 405 and an Allow
 // header, and unknown paths with 404.
@@ -63,6 +63,7 @@ func (a *API) Routes() *http.ServeMux {
 	mux.HandleFunc("GET /books/{id}", a.getBook)
 	mux.Handle("POST /books", a.requireKey(http.HandlerFunc(a.createBook)))
 	mux.Handle("POST /books/import", a.requireKey(http.HandlerFunc(a.importBooks)))
+	mux.Handle("DELETE /books/{id}", a.requireKey(http.HandlerFunc(a.deleteBook)))
 	mux.Handle("POST /loans", a.requireKey(http.HandlerFunc(a.createLoan)))
 	mux.HandleFunc("POST /events", a.handleEvent)
 	mux.HandleFunc("GET /debug/panic", debugPanic)
