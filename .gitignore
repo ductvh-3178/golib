@@ -3,5 +3,6 @@ bin/
 .takumi/state/
 *.test
 *.out
-/data/
+/data/*
+!/data/books.csv
 books_100k.json

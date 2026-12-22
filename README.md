@@ -6,7 +6,15 @@ Dịch vụ quản lý thư viện viết bằng Go: sách, bạn đọc, phiế
 - Mượn sách chạy trong một transaction: khoá bạn đọc và sách bằng `FOR UPDATE`, tối đa 3 cuốn mỗi người, không mượn khi hết bản.
 - Schema nằm trong `migrations/`, API tự áp các file còn thiếu mỗi khi khởi động.
 
-Kết quả nghiệm thu: [docs/acceptance-bai-15.md](docs/acceptance-bai-15.md).
+```text
+cmd/golib/          CLI
+cmd/golib-api/      HTTP API
+internal/catalog/   Book, Genre, nghiệp vụ mượn/trả
+internal/store/     Store, MemoryStore, PGStore
+internal/httpapi/   handler, router, middleware
+migrations/         schema PostgreSQL
+data/books.csv      dữ liệu mẫu của CLI
+```
 
 ## Chạy
 
@@ -73,3 +81,58 @@ go test -race -count=1 -p 1 ./...
 ```
 
 Chưa đặt `GOLIB_TEST_DATABASE_URL` thì các test cần DB được bỏ qua (SKIP).
+
+## Kết quả nghiệm thu
+
+Chạy ngày 22/12/2026 với go1.27.4 và PostgreSQL 16. Đầy đủ các lệnh curl (200, 201, 400, 401, 404, 405, 409, 415, 422) và ảnh chụp: [docs/acceptance-bai-15.md](docs/acceptance-bai-15.md).
+
+`gofmt -l .` không in file nào, `go vet ./...` không báo lỗi. `go test -race -count=1 ./...`:
+
+```text
+ok  	github.com/ductvh-3178/golib/cmd/chandemo	1.016s
+?   	github.com/ductvh-3178/golib/cmd/checkisbn	[no test files]
+ok  	github.com/ductvh-3178/golib/cmd/genbooks	1.014s
+ok  	github.com/ductvh-3178/golib/cmd/golib	1.441s
+ok  	github.com/ductvh-3178/golib/cmd/golib-api	1.014s
+?   	github.com/ductvh-3178/golib/cmd/loopdemo	[no test files]
+ok  	github.com/ductvh-3178/golib/cmd/ptrdemo	1.019s
+?   	github.com/ductvh-3178/golib/cmd/typesdemo	[no test files]
+ok  	github.com/ductvh-3178/golib/internal/apiclient	1.231s
+ok  	github.com/ductvh-3178/golib/internal/catalog	1.050s
+ok  	github.com/ductvh-3178/golib/internal/httpapi	12.821s
+ok  	github.com/ductvh-3178/golib/internal/importer	1.122s
+ok  	github.com/ductvh-3178/golib/internal/isbn	1.017s
+ok  	github.com/ductvh-3178/golib/internal/remind	1.031s
+ok  	github.com/ductvh-3178/golib/internal/shelf	1.012s
+ok  	github.com/ductvh-3178/golib/internal/store	2.033s
+?   	github.com/ductvh-3178/golib/migrations	[no test files]
+exit code: 0
+```
+
+```bash
+curl -i localhost:8080/health
+```
+
+```text
+HTTP/1.1 200 OK
+Content-Type: application/json
+Date: Tue, 22 Dec 2026 08:30:02 GMT
+Content-Length: 26
+
+{"db":"up","status":"ok"}
+
+```
+
+```bash
+curl -i localhost:8080/books/1
+```
+
+```text
+HTTP/1.1 200 OK
+Content-Type: application/json
+Date: Tue, 22 Dec 2026 08:30:02 GMT
+Content-Length: 144
+
+{"id":1,"isbn":"9786041000001","title":"Dế Mèn phiêu lưu ký","author":"Tô Hoài","year":1941,"genre":"fiction","copies":2,"available":1}
+
+```
